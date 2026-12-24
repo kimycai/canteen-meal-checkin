@@ -11,3 +11,6 @@ SESSION_DAYS = "90"
 binding = "DB"
 database_name = "canteen-meal-checkin-db"
 database_id = "5e0b7ec0-e7a7-4b90-98f8-88eb844d0c36"
+
+[triggers]
+crons = ["17 18 * * *"]
