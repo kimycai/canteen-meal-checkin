@@ -1,0 +1,13 @@
+name = "canteen-meal-checkin"
+main = "src/index.js"
+compatibility_date = "2026-12-24"
+workers_dev = true
+
+[vars]
+APP_TIMEZONE = "Asia/Shanghai"
+SESSION_DAYS = "90"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "canteen-meal-checkin-db"
+database_id = "REPLACE_WITH_NEW_TEST_DATABASE_ID"
