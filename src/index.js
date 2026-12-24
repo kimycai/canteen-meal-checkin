@@ -6,6 +6,7 @@ function todayInZone(zone) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 function shiftDate(date, days) { const d = new Date(date + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
+function twoMonthsAgoIso() { const d=new Date(), day=d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth()-2); const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate(); d.setUTCDate(Math.min(day,last)); return d.toISOString(); }
 function validDate(v) { return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + "T00:00:00Z")); }
 function validMeal(v) { return MEALS.includes(v); }
 function b64url(bytes) {
@@ -123,7 +124,7 @@ export default {
     }
     if (request.method==="GET" && url.pathname==="/api/admin/operation-logs") {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_operation_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, action_type TEXT NOT NULL, employee_id INTEGER, employee_name TEXT NOT NULL, record_date TEXT NOT NULL, meal_type TEXT NOT NULL, created_at TEXT NOT NULL)").run();
-      const cutoff=new Date(Date.now()-62*86400000).toISOString();
+      const cutoff=twoMonthsAgoIso();
       const logs=await env.DB.prepare("SELECT action_type,employee_name,record_date,meal_type,created_at FROM admin_operation_logs WHERE created_at>=? ORDER BY created_at DESC").bind(cutoff).all();
       return json({ok:true,logs:logs.results||[]});
     }
@@ -219,9 +220,7 @@ export default {
     return fail("接口不存在",404);
   },
   async scheduled(controller, env, ctx) {
-    const cutoff = new Date();
-    cutoff.setUTCMonth(cutoff.getUTCMonth() - 2);
-    const cutoffIso = cutoff.toISOString();
+    const cutoffIso = twoMonthsAgoIso();
     await env.DB.batch([
       env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_operation_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, action_type TEXT NOT NULL, employee_id INTEGER, employee_name TEXT NOT NULL, record_date TEXT NOT NULL, meal_type TEXT NOT NULL, created_at TEXT NOT NULL)"),
       env.DB.prepare("DELETE FROM meal_attendance WHERE checked_at < ?").bind(cutoffIso),
