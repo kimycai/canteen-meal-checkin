@@ -169,22 +169,58 @@ export default {
     }
     if (request.method==="POST" && url.pathname==="/api/admin/attendance") {
       const d=await bodyJson(request); if(!d||!Number.isInteger(d.employeeId)||!validDate(d.date)||!validMeal(d.meal))return fail("员工、日期或餐次无效");
-      try { await env.DB.batch([
-        env.DB.prepare("UPDATE meal_absences SET status='overridden' WHERE employee_id=? AND meal_date=? AND meal_type=? AND status='active'").bind(d.employeeId,d.date,d.meal),
-        env.DB.prepare("INSERT INTO meal_attendance(employee_id,meal_date,meal_type,checked_at,source) VALUES(?,?,?,?,'admin')").bind(d.employeeId,d.date,d.meal,new Date().toISOString())
-      ]); return json({ok:true}); } catch { return fail("补录失败，可能已有签到记录",409); }
+      const employee=await env.DB.prepare("SELECT name FROM employees WHERE id=?").bind(d.employeeId).first();
+      if(!employee)return fail("员工不存在",404);
+      const createdAt=new Date().toISOString();
+      try {
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_operation_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, action_type TEXT NOT NULL, employee_id INTEGER, employee_name TEXT NOT NULL, record_date TEXT NOT NULL, meal_type TEXT NOT NULL, created_at TEXT NOT NULL)").run();
+        await env.DB.batch([
+          env.DB.prepare("UPDATE meal_absences SET status='overridden' WHERE employee_id=? AND meal_date=? AND meal_type=? AND status='active'").bind(d.employeeId,d.date,d.meal),
+          env.DB.prepare("INSERT INTO meal_attendance(employee_id,meal_date,meal_type,checked_at,source) VALUES(?,?,?,?,'admin')").bind(d.employeeId,d.date,d.meal,createdAt),
+          env.DB.prepare("INSERT INTO admin_operation_logs(action_type,employee_id,employee_name,record_date,meal_type,created_at) VALUES('补录签到',?,?,?,?,?)").bind(d.employeeId,employee.name,d.date,d.meal,createdAt)
+        ]);
+        return json({ok:true});
+      } catch { return fail("补录失败，可能已有签到记录",409); }
     }
     if (request.method==="POST" && url.pathname==="/api/admin/absence") {
       const d=await bodyJson(request); if(!d||!Number.isInteger(d.employeeId)||!validDate(d.date)||d.meal!=="lunch")return fail("员工或日期无效；不就餐报备仅支持午餐");
+      const employee=await env.DB.prepare("SELECT name FROM employees WHERE id=?").bind(d.employeeId).first();
+      if(!employee)return fail("员工不存在",404);
       const exists=await env.DB.prepare("SELECT id FROM meal_attendance WHERE employee_id=? AND meal_date=? AND meal_type=?").bind(d.employeeId,d.date,d.meal).first();
       if(exists)return fail("该员工已有实际签到记录");
-      try { await env.DB.prepare("INSERT INTO meal_absences(employee_id,meal_date,meal_type,submitted_at,status,source) VALUES(?,?,?,?,'active','admin')").bind(d.employeeId,d.date,d.meal,new Date().toISOString()).run(); return json({ok:true}); }
-      catch { return fail("补录失败，可能已有有效报备",409); }
+      const createdAt=new Date().toISOString();
+      try {
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_operation_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, action_type TEXT NOT NULL, employee_id INTEGER, employee_name TEXT NOT NULL, record_date TEXT NOT NULL, meal_type TEXT NOT NULL, created_at TEXT NOT NULL)").run();
+        await env.DB.batch([
+          env.DB.prepare("INSERT INTO meal_absences(employee_id,meal_date,meal_type,submitted_at,status,source) VALUES(?,?,?,?,'active','admin')").bind(d.employeeId,d.date,d.meal,createdAt),
+          env.DB.prepare("INSERT INTO admin_operation_logs(action_type,employee_id,employee_name,record_date,meal_type,created_at) VALUES('补录午餐报备',?,?,?,?,?)").bind(d.employeeId,employee.name,d.date,d.meal,createdAt)
+        ]);
+        return json({ok:true});
+      } catch { return fail("补录失败，可能已有有效报备",409); }
     }
     if (request.method==="POST" && url.pathname==="/api/admin/absence/cancel") {
       const d=await bodyJson(request); if(!d||!Number.isInteger(d.id))return fail("报备记录编号无效");
-      await env.DB.prepare("UPDATE meal_absences SET status='cancelled' WHERE id=? AND status='active'").bind(d.id).run(); return json({ok:true});
+      const row=await env.DB.prepare("SELECT a.employee_id,e.name,a.meal_date,a.meal_type FROM meal_absences a JOIN employees e ON e.id=a.employee_id WHERE a.id=? AND a.status='active'").bind(d.id).first();
+      if(!row)return fail("有效报备记录不存在",404);
+      const createdAt=new Date().toISOString();
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_operation_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, action_type TEXT NOT NULL, employee_id INTEGER, employee_name TEXT NOT NULL, record_date TEXT NOT NULL, meal_type TEXT NOT NULL, created_at TEXT NOT NULL)").run();
+      await env.DB.batch([
+        env.DB.prepare("UPDATE meal_absences SET status='cancelled' WHERE id=? AND status='active'").bind(d.id),
+        env.DB.prepare("INSERT INTO admin_operation_logs(action_type,employee_id,employee_name,record_date,meal_type,created_at) VALUES('取消午餐报备',?,?,?,?,?)").bind(row.employee_id,row.name,row.meal_date,row.meal_type,createdAt)
+      ]);
+      return json({ok:true});
     }
     return fail("接口不存在",404);
+  },
+  async scheduled(controller, env, ctx) {
+    const cutoff = new Date();
+    cutoff.setUTCMonth(cutoff.getUTCMonth() - 2);
+    const cutoffIso = cutoff.toISOString();
+    await env.DB.batch([
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_operation_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, action_type TEXT NOT NULL, employee_id INTEGER, employee_name TEXT NOT NULL, record_date TEXT NOT NULL, meal_type TEXT NOT NULL, created_at TEXT NOT NULL)"),
+      env.DB.prepare("DELETE FROM meal_attendance WHERE checked_at < ?").bind(cutoffIso),
+      env.DB.prepare("DELETE FROM meal_absences WHERE submitted_at < ?").bind(cutoffIso),
+      env.DB.prepare("DELETE FROM admin_operation_logs WHERE created_at < ?").bind(cutoffIso)
+    ]);
   }
 };
