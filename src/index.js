@@ -1,24 +1,142 @@
+const encoder = new TextEncoder();
+const MEALS = ["breakfast", "lunch", "dinner"];
+function json(data, status = 200, headers = {}) { return Response.json(data, { status, headers }); }
+function fail(message, status = 400) { return json({ ok: false, error: message }, status); }
+function todayInZone(zone) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+function shiftDate(date, days) { const d = new Date(date + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
+function validDate(v) { return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + "T00:00:00Z")); }
+function validMeal(v) { return MEALS.includes(v); }
+function b64url(bytes) {
+  let s = ""; for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b);
+  return btoa(s).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+function fromB64url(v) {
+  const s = v.replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(s + "=".repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+}
+async function hmac(secret, value) {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
+}
+function safeEqual(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i=0;i<a.length;i++) d |= a[i] ^ b[i]; return d === 0; }
+async function createSession(env, payload) {
+  const days = Math.max(1, Math.min(180, Number(env.SESSION_DAYS || 90)));
+  const body = b64url(encoder.encode(JSON.stringify({ ...payload, exp: Math.floor(Date.now()/1000) + days*86400 })));
+  return body + "." + b64url(await hmac(env.SESSION_SECRET, body));
+}
+async function readSession(request, env) {
+  if (!env.SESSION_SECRET) return null;
+  const m = (request.headers.get("Cookie") || "").match(/(?:^|;\s*)meal_session=([^;]+)/);
+  if (!m) return null;
+  try {
+    const p = m[1].split("."); if (p.length !== 2) return null;
+    if (!safeEqual(await hmac(env.SESSION_SECRET, p[0]), fromB64url(p[1]))) return null;
+    const data = JSON.parse(new TextDecoder().decode(fromB64url(p[0])));
+    return data.exp > Date.now()/1000 ? data : null;
+  } catch { return null; }
+}
+function cookie(token, age) { return "meal_session="+token+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age="+age; }
+async function bodyJson(req) { try { return await req.json(); } catch { return null; } }
+async function role(req, env, name) { const s = await readSession(req, env); return s && s.role === name ? s : null; }
+async function hashPasscode(passcode, salt) {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(passcode), "PBKDF2", false, ["deriveBits"]);
+  return b64url(await crypto.subtle.deriveBits({ name:"PBKDF2", salt:fromB64url(salt), iterations:120000, hash:"SHA-256" }, key, 256));
+}
+const STYLE = ":root{font-family:system-ui,-apple-system,\\"Segoe UI\\",sans-serif;color:#17221e;background:#f3f6f4}*{box-sizing:border-box}body{margin:0}.wrap{max-width:760px;margin:0 auto;padding:24px 16px 48px}header{margin-bottom:22px}h1{font-size:25px;margin:0 0 6px}h2{font-size:18px;margin:22px 0 12px}.muted{color:#66736d;font-size:14px}.card{background:#fff;border:1px solid #e1e9e4;border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 3px 12px #163c2810}label{display:block;font-size:14px;margin:12px 0 6px;color:#42534a}input,select{width:100%;padding:12px;border:1px solid #cbd8d0;border-radius:10px;font-size:16px;background:white}button{border:0;border-radius:10px;padding:12px 16px;background:#176b55;color:white;font-size:16px;font-weight:600;cursor:pointer;margin:8px 6px 0 0}button.secondary{background:#e8f1ec;color:#176b55}button.danger{background:#a33c36}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.grid button{margin:0;padding:16px 6px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.status{padding:10px 12px;border-radius:9px;background:#edf5ef;margin:12px 0;white-space:pre-wrap}.error{background:#fff0ee;color:#8d2d26}.hidden{display:none!important}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:9px 6px;border-bottom:1px solid #e7ece8}th{color:#617068}.stat{font-size:25px;font-weight:700}.small{font-size:13px}";
+function page(title, html, script) {
+  return new Response("<!doctype html><html lang=\\"zh-CN\\"><head><meta charset=\\"utf-8\\"><meta name=\\"viewport\\" content=\\"width=device-width,initial-scale=1\\"><meta name=\\"theme-color\\" content=\\"#176b55\\"><title>"+title+"</title><style>"+STYLE+"</style></head><body><main class=\\"wrap\\">"+html+"</main><script>"+script+"</script></body></html>", { headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"} });
+}
+const EMPLOYEE_HTML = '<header><h1>食堂三餐签到</h1><div class="muted" id="today"></div></header><section class="card" id="login"><h2>员工登录</h2><label>姓名</label><input id="name" autocomplete="username" placeholder="输入员工姓名"><label>个人签到码</label><input id="passcode" type="password" inputmode="numeric" autocomplete="current-password" placeholder="输入个人签到码"><button id="loginBtn">登录</button><div class="muted small">首次使用请联系管理员开通账号。</div></section><section class="card hidden" id="app"><div class="row"><div><strong id="welcome"></strong><div class="muted">请选择今天的餐次进行现场签到</div></div><button class="secondary" id="logout">退出</button></div><h2>现场就餐签到</h2><div class="grid"><button data-meal="breakfast">早餐签到</button><button data-meal="lunch">午餐签到</button><button data-meal="dinner">晚餐签到</button></div><h2>明日不就餐报备</h2><div class="muted" id="tomorrow"></div><div class="grid"><button class="secondary" data-absence="breakfast">不吃早餐</button><button class="secondary" data-absence="lunch">不吃午餐</button><button class="secondary" data-absence="dinner">不吃晚餐</button></div><div id="msg" class="status hidden"></div></section>';
+const EMPLOYEE_SCRIPT = 'const $=id=>document.getElementById(id);const meals={breakfast:"早餐",lunch:"午餐",dinner:"晚餐"};async function api(u,d){const r=await fetch(u,{method:d?"POST":"GET",headers:d?{"content-type":"application/json"}:{},body:d?JSON.stringify(d):undefined});const j=await r.json();if(!r.ok)throw Error(j.error||"请求失败");return j}function message(s,b){$("msg").textContent=s;$("msg").classList.remove("hidden","error");if(b)$("msg").classList.add("error")}$("today").textContent="日期："+new Date().toLocaleDateString("zh-CN");$("tomorrow").textContent="报备日期："+new Date(Date.now()+86400000).toLocaleDateString("zh-CN")+"（只能提前一天提交）";function show(u){$("login").classList.add("hidden");$("app").classList.remove("hidden");$("welcome").textContent=u.name+"，你好"}$("loginBtn").onclick=async()=>{try{const x=await api("/api/employee/login",{name:$("name").value.trim(),passcode:$("passcode").value});show(x.employee);message("登录成功")}catch(e){alert(e.message)}};$("logout").onclick=async()=>{await api("/api/logout",{});location.reload()};document.querySelectorAll("[data-meal]").forEach(b=>b.onclick=async()=>{try{await api("/api/checkin",{meal:b.dataset.meal});message(meals[b.dataset.meal]+"签到成功！")}catch(e){message(e.message,true)}});document.querySelectorAll("[data-absence]").forEach(b=>b.onclick=async()=>{try{await api("/api/absence",{meal:b.dataset.absence});message("已提交明日"+meals[b.dataset.absence]+"不就餐报备。")}catch(e){message(e.message,true)}});(async()=>{try{const x=await api("/api/me");if(x.employee)show(x.employee)}catch{}})();';
+const ADMIN_HTML = '<header><h1>食堂管理后台</h1><div class="muted">员工、签到与备餐统计</div></header><section class="card" id="adminLogin"><h2>管理员登录</h2><label>管理员密码</label><input id="adminPassword" type="password" autocomplete="current-password"><button id="adminLoginBtn">登录</button></section><section id="dashboard" class="hidden"><div class="card"><div class="row"><strong>统计日期与餐次</strong><button class="secondary" id="adminLogout">退出</button></div><div class="row"><div><label>日期</label><input type="date" id="date"></div><div><label>餐次</label><select id="meal"><option value="breakfast">早餐</option><option value="lunch">午餐</option><option value="dinner">晚餐</option></select></div></div><button id="refresh">查询统计</button><div class="row"><div><div class="muted">在职员工</div><div class="stat" id="activeCount">-</div></div><div><div class="muted">有效不就餐报备</div><div class="stat" id="absenceCount">-</div></div><div><div class="muted">预计备餐</div><div class="stat" id="expectedCount">-</div></div><div><div class="muted">实际签到</div><div class="stat" id="attendanceCount">-</div></div></div></div><div class="card"><h2>不就餐报备名单</h2><div id="absenceNames"></div><h2>实际签到名单</h2><div id="attendanceNames"></div></div><div class="card"><h2>新增员工</h2><label>员工姓名</label><input id="newName" placeholder="姓名"><label>个人签到码（至少4位）</label><input id="newCode" type="password" inputmode="numeric"><button id="addEmployee">创建员工</button></div><div class="card"><h2>管理员补录</h2><div class="muted">为所选日期、餐次补录实际签到或不就餐报备。</div><label>员工</label><select id="targetEmployee"></select><button id="manualAttendance">补录实际签到</button><button class="secondary" id="manualAbsence">补录不就餐报备</button></div><div id="adminMsg" class="status hidden"></div></section>';
+const ADMIN_SCRIPT = 'const $=id=>document.getElementById(id);async function api(u,d){const r=await fetch(u,{method:d?"POST":"GET",headers:d?{"content-type":"application/json"}:{},body:d?JSON.stringify(d):undefined});const j=await r.json();if(!r.ok)throw Error(j.error||"请求失败");return j}function msg(s,b){$("adminMsg").textContent=s;$("adminMsg").classList.remove("hidden","error");if(b)$("adminMsg").classList.add("error")}$("date").value=new Date().toLocaleDateString("en-CA");$("adminLoginBtn").onclick=async()=>{try{await api("/api/admin/login",{password:$("adminPassword").value});$("adminLogin").classList.add("hidden");$("dashboard").classList.remove("hidden");await load()}catch(e){alert(e.message)}};$("adminLogout").onclick=async()=>{await api("/api/logout",{});location.reload()};async function load(){try{const d=await api("/api/admin/summary?date="+$("date").value+"&meal="+$("meal").value);$("activeCount").textContent=d.activeCount;$("absenceCount").textContent=d.absenceCount;$("expectedCount").textContent=d.expectedCount;$("attendanceCount").textContent=d.attendanceCount;$("absenceNames").textContent=d.absences.map(x=>x.name).join("、")||"暂无";$("attendanceNames").textContent=d.attendances.map(x=>x.name).join("、")||"暂无";$("targetEmployee").innerHTML=d.employees.map(x=>"<option value=\\""+x.id+"\\">"+x.name+"</option>").join("")}catch(e){msg(e.message,true)}}$("refresh").onclick=load;$("addEmployee").onclick=async()=>{try{await api("/api/admin/employees",{name:$("newName").value.trim(),passcode:$("newCode").value});$("newName").value="";$("newCode").value="";msg("员工创建成功");await load()}catch(e){msg(e.message,true)}};$("manualAttendance").onclick=async()=>{try{await api("/api/admin/attendance",{employeeId:Number($("targetEmployee").value),date:$("date").value,meal:$("meal").value});msg("已补录签到");await load()}catch(e){msg(e.message,true)}};$("manualAbsence").onclick=async()=>{try{await api("/api/admin/absence",{employeeId:Number($("targetEmployee").value),date:$("date").value,meal:$("meal").value});msg("已补录不就餐报备");await load()}catch(e){msg(e.message,true)}};(async()=>{try{await api("/api/admin/summary?date="+$("date").value+"&meal="+$("meal").value);$("adminLogin").classList.add("hidden");$("dashboard").classList.remove("hidden");await load()}catch{}})();';
+
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
-
-    if (url.pathname === "/health") {
-      return Response.json({
-        ok: true,
-        service: "canteen-meal-checkin",
-        status: "bootstrap",
-        date: new Intl.DateTimeFormat("en-CA", {
-          timeZone: env.APP_TIMEZONE || "Asia/Shanghai",
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit"
-        }).format(new Date())
-      });
+    const url = new URL(request.url), zone = env.APP_TIMEZONE || "Asia/Shanghai";
+    const today = todayInZone(zone), tomorrow = shiftDate(today, 1);
+    if (url.pathname === "/health") return json({ ok:true, service:"canteen-meal-checkin", status:"ready", date:today });
+    if (request.method === "GET" && url.pathname === "/") return page("食堂三餐签到", EMPLOYEE_HTML, EMPLOYEE_SCRIPT);
+    if (request.method === "GET" && url.pathname === "/admin") return page("食堂管理后台", ADMIN_HTML, ADMIN_SCRIPT);
+    if (request.method === "POST" && url.pathname === "/api/logout") return json({ok:true},200,{"set-cookie":cookie("",0)});
+    if (request.method === "POST" && url.pathname === "/api/employee/login") {
+      const d=await bodyJson(request); if(!d||typeof d.name!=="string"||typeof d.passcode!=="string") return fail("请填写姓名和签到码");
+      const e=await env.DB.prepare("SELECT id,name,passcode_salt,passcode_hash,active FROM employees WHERE name=?").bind(d.name.trim()).first();
+      if(!e||!e.active) return fail("员工不存在或账号已停用",401);
+      const hash=await hashPasscode(d.passcode,e.passcode_salt);
+      if(!safeEqual(encoder.encode(hash),encoder.encode(e.passcode_hash))) return fail("姓名或签到码不正确",401);
+      const token=await createSession(env,{role:"employee",id:e.id,name:e.name});
+      return json({ok:true,employee:{id:e.id,name:e.name}},200,{"set-cookie":cookie(token,Number(env.SESSION_DAYS||90)*86400)});
     }
-
-    return new Response("系统正在初始化，请稍后再试。", {
-      status: 503,
-      headers: { "content-type": "text/plain; charset=utf-8" }
-    });
+    if (request.method === "POST" && url.pathname === "/api/admin/login") {
+      const d=await bodyJson(request); if(!env.ADMIN_PASSWORD||!env.ADMIN_SECRET||!env.SESSION_SECRET) return fail("管理员密钥尚未配置",503);
+      if(!d||typeof d.password!=="string") return fail("请输入管理员密码");
+      if(!safeEqual(await hmac(env.ADMIN_SECRET,env.ADMIN_PASSWORD),await hmac(env.ADMIN_SECRET,d.password))) return fail("管理员密码错误",401);
+      const token=await createSession(env,{role:"admin"});
+      return json({ok:true},200,{"set-cookie":cookie(token,Number(env.SESSION_DAYS||90)*86400)});
+    }
+    if (request.method==="GET" && url.pathname==="/api/me") {
+      const s=await role(request,env,"employee"); return s?json({ok:true,employee:{id:s.id,name:s.name}}):fail("请先登录",401);
+    }
+    if (request.method==="POST" && url.pathname==="/api/checkin") {
+      const s=await role(request,env,"employee"); if(!s)return fail("请先登录",401);
+      const d=await bodyJson(request); if(!d||!validMeal(d.meal))return fail("餐次无效");
+      const old=await env.DB.prepare("SELECT id FROM meal_attendance WHERE employee_id=? AND meal_date=? AND meal_type=?").bind(s.id,today,d.meal).first();
+      if(old)return fail("这餐已经签到过了",409);
+      try { await env.DB.batch([
+        env.DB.prepare("UPDATE meal_absences SET status='overridden' WHERE employee_id=? AND meal_date=? AND meal_type=? AND status='active'").bind(s.id,today,d.meal),
+        env.DB.prepare("INSERT INTO meal_attendance(employee_id,meal_date,meal_type,checked_at,source) VALUES(?,?,?,?,'employee')").bind(s.id,today,d.meal,new Date().toISOString())
+      ]); } catch { return fail("签到未成功，可能已经签到过，请刷新后查看",409); }
+      return json({ok:true,date:today,meal:d.meal});
+    }
+    if (request.method==="POST" && url.pathname==="/api/absence") {
+      const s=await role(request,env,"employee"); if(!s)return fail("请先登录",401);
+      const d=await bodyJson(request); if(!d||!validMeal(d.meal))return fail("餐次无效");
+      const attended=await env.DB.prepare("SELECT id FROM meal_attendance WHERE employee_id=? AND meal_date=? AND meal_type=?").bind(s.id,tomorrow,d.meal).first();
+      if(attended)return fail("该餐已有签到记录，不能报备不就餐");
+      try { await env.DB.prepare("INSERT INTO meal_absences(employee_id,meal_date,meal_type,submitted_at,status,source) VALUES(?,?,?,?,'active','employee')").bind(s.id,tomorrow,d.meal,new Date().toISOString()).run(); }
+      catch { return fail("明日该餐已经报备过了",409); }
+      return json({ok:true,date:tomorrow,meal:d.meal});
+    }
+    if (url.pathname.startsWith("/api/admin/") && !(await role(request,env,"admin"))) return fail("请先以管理员身份登录",401);
+    if (request.method==="GET" && url.pathname==="/api/admin/summary") {
+      const date=url.searchParams.get("date")||today, meal=url.searchParams.get("meal")||"breakfast";
+      if(!validDate(date)||!validMeal(meal))return fail("日期或餐次无效");
+      const [a,b,c,e]=await Promise.all([
+        env.DB.prepare("SELECT COUNT(*) AS n FROM employees WHERE active=1").first(),
+        env.DB.prepare("SELECT e.id,e.name FROM meal_absences a JOIN employees e ON e.id=a.employee_id WHERE a.meal_date=? AND a.meal_type=? AND a.status='active' AND e.active=1 ORDER BY e.name").bind(date,meal).all(),
+        env.DB.prepare("SELECT e.id,e.name FROM meal_attendance a JOIN employees e ON e.id=a.employee_id WHERE a.meal_date=? AND a.meal_type=? ORDER BY e.name").bind(date,meal).all(),
+        env.DB.prepare("SELECT id,name FROM employees WHERE active=1 ORDER BY name").all()
+      ]);
+      const abs=b.results||[], att=c.results||[], n=a.n||0;
+      return json({ok:true,date,meal,activeCount:n,absenceCount:abs.length,expectedCount:Math.max(0,n-abs.length),attendanceCount:att.length,absences:abs,attendances:att,employees:e.results||[]});
+    }
+    if (request.method==="POST" && url.pathname==="/api/admin/employees") {
+      const d=await bodyJson(request); if(!d||typeof d.name!=="string"||!d.name.trim()||typeof d.passcode!=="string"||d.passcode.length<4||d.passcode.length>64)return fail("姓名不能为空，签到码长度须为4至64位");
+      const salt=b64url(crypto.getRandomValues(new Uint8Array(16))), hash=await hashPasscode(d.passcode,salt);
+      try { const r=await env.DB.prepare("INSERT INTO employees(name,passcode_salt,passcode_hash) VALUES(?,?,?)").bind(d.name.trim(),salt,hash).run(); return json({ok:true,id:r.meta.last_row_id}); }
+      catch { return fail("员工姓名已存在",409); }
+    }
+    if (request.method==="POST" && url.pathname==="/api/admin/attendance") {
+      const d=await bodyJson(request); if(!d||!Number.isInteger(d.employeeId)||!validDate(d.date)||!validMeal(d.meal))return fail("员工、日期或餐次无效");
+      try { await env.DB.batch([
+        env.DB.prepare("UPDATE meal_absences SET status='overridden' WHERE employee_id=? AND meal_date=? AND meal_type=? AND status='active'").bind(d.employeeId,d.date,d.meal),
+        env.DB.prepare("INSERT INTO meal_attendance(employee_id,meal_date,meal_type,checked_at,source) VALUES(?,?,?,?,'admin')").bind(d.employeeId,d.date,d.meal,new Date().toISOString())
+      ]); return json({ok:true}); } catch { return fail("补录失败，可能已有签到记录",409); }
+    }
+    if (request.method==="POST" && url.pathname==="/api/admin/absence") {
+      const d=await bodyJson(request); if(!d||!Number.isInteger(d.employeeId)||!validDate(d.date)||!validMeal(d.meal))return fail("员工、日期或餐次无效");
+      const exists=await env.DB.prepare("SELECT id FROM meal_attendance WHERE employee_id=? AND meal_date=? AND meal_type=?").bind(d.employeeId,d.date,d.meal).first();
+      if(exists)return fail("该员工已有实际签到记录");
+      try { await env.DB.prepare("INSERT INTO meal_absences(employee_id,meal_date,meal_type,submitted_at,status,source) VALUES(?,?,?,?,'active','admin')").bind(d.employeeId,d.date,d.meal,new Date().toISOString()).run(); return json({ok:true}); }
+      catch { return fail("补录失败，可能已有有效报备",409); }
+    }
+    if (request.method==="POST" && url.pathname==="/api/admin/absence/cancel") {
+      const d=await bodyJson(request); if(!d||!Number.isInteger(d.id))return fail("报备记录编号无效");
+      await env.DB.prepare("UPDATE meal_absences SET status='cancelled' WHERE id=? AND status='active'").bind(d.id).run(); return json({ok:true});
+    }
+    return fail("接口不存在",404);
   }
 };
