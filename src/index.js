@@ -178,7 +178,7 @@ export default {
     }
     if (request.method==="POST" && url.pathname==="/api/admin/attendance") {
       const d=await bodyJson(request); if(!d||!Number.isInteger(d.employeeId)||!validDate(d.date)||!validMeal(d.meal))return fail("员工、日期或餐次无效");
-      const employee=await env.DB.prepare("SELECT name FROM employees WHERE id=?").bind(d.employeeId).first();
+      const employee=await env.DB.prepare("SELECT name FROM employees WHERE id=? AND passcode_salt<>''").bind(d.employeeId).first();
       if(!employee)return fail("员工不存在",404);
       const createdAt=new Date().toISOString();
       try {
@@ -193,7 +193,7 @@ export default {
     }
     if (request.method==="POST" && url.pathname==="/api/admin/absence") {
       const d=await bodyJson(request); if(!d||!Number.isInteger(d.employeeId)||!validDate(d.date)||d.meal!=="lunch")return fail("员工或日期无效；不就餐报备仅支持午餐");
-      const employee=await env.DB.prepare("SELECT name FROM employees WHERE id=?").bind(d.employeeId).first();
+      const employee=await env.DB.prepare("SELECT name FROM employees WHERE id=? AND passcode_salt<>''").bind(d.employeeId).first();
       if(!employee)return fail("员工不存在",404);
       const exists=await env.DB.prepare("SELECT id FROM meal_attendance WHERE employee_id=? AND meal_date=? AND meal_type=?").bind(d.employeeId,d.date,d.meal).first();
       if(exists)return fail("该员工已有实际签到记录");
