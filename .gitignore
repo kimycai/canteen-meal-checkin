@@ -1,0 +1,9 @@
+# Runtime data and secrets
+/data/
+/backups/
+/.env
+.env.*
+__pycache__/
+*.py[cod]
+node_modules/
+.wrangler/
