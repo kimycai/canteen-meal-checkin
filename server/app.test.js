@@ -65,7 +65,7 @@ test("Express adapter preserves status, response headers and session cookies", a
   const app = createApp({ worker, env: { DB: {} } });
 
   await withServer(app, async base => {
-    const response = await fetch(base + "/api/admin/overview");
+    const response = await fetch(base + "/adapter-response-test");
     assert.equal(response.status, 401);
     assert.equal(response.headers.get("cache-control"), "no-store");
     assert.match(response.headers.get("set-cookie") || "", /meal_session=/);
