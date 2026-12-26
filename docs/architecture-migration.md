@@ -25,17 +25,20 @@
 - `server/server.js` 已切换为 Express 启动入口。
 - Express 适配层保留原始请求流、查询参数、响应状态、响应头及 HttpOnly session Cookie，不在适配层解析或改写业务请求体。
 - 添加 Express 适配层自动化测试，并在 GitHub Actions 中加入后端语法检查、测试和前端构建。
-- SQLite 适配器、数据库表结构和现有业务处理逻辑暂时保留。
+- SQLite 适配器和现有数据库表结构继续保留，不迁移或重建生产数据。
+- 员工登录、会话查询、三餐签到、次日午餐不就餐报备及退出接口已迁移到 `server/routes/employee.js`。
+- 员工路由复用旧系统的密码哈希、签名会话、时区日期计算和业务规则，其他尚未迁移的 API 继续由兼容 fetch 处理器接管。
+- 增加基于内存 SQLite 的员工 API 集成测试，覆盖登录、会话、签到、重复提交和报备状态查询。
 
 ## 当前边界与风险
 
-当前属于 Express 迁移的第一阶段：Express 已成为 Node 服务入口，但业务 API 的具体实现仍暂时由 `src/index.js` 中的兼容 fetch 处理器执行。这是有意保留的过渡层，不应误认为所有 API 已经改写成 Express Router。当前 CI 主要验证适配层和构建，不等于真实数据库业务的完整回归测试。
+当前属于渐进迁移阶段：Express 已成为 Node 服务入口，员工端 API 已由 Express Router 直接处理；公开查看和管理员 API 仍暂时由 `src/index.js` 中的兼容 fetch 处理器执行。这是有意保留的过渡层，不应误认为所有 API 已经迁移完成。员工端已有内存 SQLite 集成测试，但尚未完成公开查看、管理员 API 和生产数据的完整回归测试。
 
 ## 下一阶段
 
-1. 将员工登录、签到、午餐报备 API 迁移到 Express Router/service。
-2. 将公开查看 API 迁移到 Express Router/service。
-3. 将管理员 API 分组迁移，并重点测试管理员 session 和权限边界。
-4. 为真实 SQLite 业务接口增加集成测试。
+1. 将公开查看 API 迁移到 Express Router/service。
+2. 将管理员 API 分组迁移，并重点测试管理员 session 和权限边界。
+3. 为公开查看和管理员 API 增加 SQLite 集成测试。
+4. 核对 Vue 页面与全部 API 的真实响应结构和异常处理。
 5. 前端静态资源托管与独立预览环境回归测试。
 6. 完成验收后再安排正式服务器切换。
