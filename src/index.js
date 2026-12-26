@@ -65,7 +65,7 @@ export default {
     if (url.pathname === "/health") return json({ ok:true, service:"canteen-meal-checkin", status:"ready", date:today });
     if (request.method === "GET" && url.pathname === "/") return page("食堂三餐签到", EMPLOYEE_HTML, EMPLOYEE_SCRIPT);
     if (request.method === "GET" && url.pathname === "/admin") return page("食堂管理后台", ADMIN_HTML, ADMIN_SCRIPT);
-    if (request.method === "GET" && url.pathname === "/cooker") return page("食堂就餐信息", COOKER_HTML, COOKER_SCRIPT);
+    if (request.method === "GET" && url.pathname === "/view") return page("食堂就餐信息", COOKER_HTML, COOKER_SCRIPT);
     if (request.method === "POST" && url.pathname === "/api/logout") return json({ok:true},200,{"set-cookie":cookie("",0)});
     if (request.method === "POST" && url.pathname === "/api/employee/login") {
       const d=await bodyJson(request); if(!d||typeof d.name!=="string"||typeof d.passcode!=="string") return fail("请填写姓名和签到码");
