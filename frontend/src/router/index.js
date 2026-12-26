@@ -1,31 +1,14 @@
 import { createRouter, createWebHistory } from "vue-router";
-import { defineComponent, h } from "vue";
 import EmployeeView from "../views/EmployeeView.vue";
 import PublicView from "../views/PublicView.vue";
-
-function placeholderPage(title, description) {
-  return defineComponent({
-    name: title.replace(/\s+/g, "") + "Placeholder",
-    setup() {
-      return () => h("section", { class: "page-panel" }, [
-        h("p", { class: "eyebrow" }, "系统改造中"),
-        h("h1", title),
-        h("p", { class: "muted" }, description),
-        h("p", { class: "notice" }, "这是前后端分离版的页面骨架。现有线上页面和业务接口暂不受影响，功能会按模块逐步迁移。")
-      ]);
-    }
-  });
-}
+import AdminView from "../views/AdminView.vue";
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: "/", component: EmployeeView },
     { path: "/view", component: PublicView },
-    {
-      path: "/admin",
-      component: placeholderPage("管理员后台", "员工管理、签到补录、统计和历史记录管理。")
-    },
+    { path: "/admin", component: AdminView },
     { path: "/:pathMatch(.*)*", redirect: "/" }
   ]
 });
