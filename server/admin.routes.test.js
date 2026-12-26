@@ -388,7 +388,7 @@ test("admin cleanup and clear-all routes enforce admin access and preserve emplo
       assert.equal(noAuth.status, 401);
       const employeeDenied = await post(base, "/api/admin/cleanup/execute", employeeCookie);
       assert.equal(employeeDenied.status, 401);
-      const clearDenied = await post(base, "/api/admin/attendance/clear");
+      const clearDenied = await post(base, "/api/admin/attendance/clear", null);
       assert.equal(clearDenied.status, 401);
 
       const previewResponse = await fetch(base + "/api/admin/cleanup/preview", { headers: { cookie: adminCookie } });
