@@ -2,13 +2,13 @@ const encoder = new TextEncoder();
 const MEALS = ["breakfast", "lunch", "dinner"];
 function json(data, status = 200, headers = {}) { return Response.json(data, { status, headers }); }
 function fail(message, status = 400) { return json({ ok: false, error: message }, status); }
-function todayInZone(zone) {
+export function todayInZone(zone) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
-function shiftDate(date, days) { const d = new Date(date + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
+export function shiftDate(date, days) { const d = new Date(date + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
 function twoMonthsAgoIso() { const d=new Date(), day=d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth()-2); const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate(); d.setUTCDate(Math.min(day,last)); return d.toISOString(); }
 function validDate(v) { return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + "T00:00:00Z")); }
-function validMeal(v) { return MEALS.includes(v); }
+export function validMeal(v) { return MEALS.includes(v); }
 function b64url(bytes) {
   let s = ""; for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b);
   return btoa(s).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
@@ -21,13 +21,13 @@ async function hmac(secret, value) {
   const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
 }
-function safeEqual(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i=0;i<a.length;i++) d |= a[i] ^ b[i]; return d === 0; }
-async function createSession(env, payload) {
+export function safeEqual(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i=0;i<a.length;i++) d |= a[i] ^ b[i]; return d === 0; }
+export async function createSession(env, payload) {
   const days = Math.max(1, Math.min(180, Number(env.SESSION_DAYS || 90)));
   const body = b64url(encoder.encode(JSON.stringify({ ...payload, exp: Math.floor(Date.now()/1000) + days*86400 })));
   return body + "." + b64url(await hmac(env.SESSION_SECRET, body));
 }
-async function readSession(request, env) {
+export async function readSession(request, env) {
   if (!env.SESSION_SECRET) return null;
   const m = (request.headers.get("Cookie") || "").match(/(?:^|;\s*)meal_session=([^;]+)/);
   if (!m) return null;
@@ -38,10 +38,15 @@ async function readSession(request, env) {
     return data.exp > Date.now()/1000 ? data : null;
   } catch { return null; }
 }
-function cookie(token, age) { return "meal_session="+token+"; Path=/; HttpOnly; SameSite=Lax; Max-Age="+age; }
+export function cookie(token, age) { return "meal_session="+token+"; Path=/; HttpOnly; SameSite=Lax; Max-Age="+age; }
 async function bodyJson(req) { try { return await req.json(); } catch { return null; } }
 async function role(req, env, name) { const s = await readSession(req, env); return s && s.role === name ? s : null; }
-async function hashPasscode(passcode, salt) {
+export async function verifyAdminPassword(env, password) {
+  if (!env.ADMIN_PASSWORD || !env.ADMIN_SECRET || !env.SESSION_SECRET) return false;
+  if (typeof password !== "string") return false;
+  return safeEqual(await hmac(env.ADMIN_SECRET, env.ADMIN_PASSWORD), await hmac(env.ADMIN_SECRET, password));
+}
+export async function hashPasscode(passcode, salt) {
   const key = await crypto.subtle.importKey("raw", encoder.encode(passcode), "PBKDF2", false, ["deriveBits"]);
   return b64url(await crypto.subtle.deriveBits({ name:"PBKDF2", salt:fromB64url(salt), iterations:100000, hash:"SHA-256" }, key, 256));
 }

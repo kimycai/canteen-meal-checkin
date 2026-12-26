@@ -1,7 +1,7 @@
-import { createServer } from "node:http";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import worker from "../src/index.js";
+import { createApp } from "./app.js";
 import { createDatabase } from "./db.js";
 
 const HOST = process.env.HOST || "127.0.0.1";
@@ -19,59 +19,23 @@ const env = {
   SESSION_DAYS: process.env.SESSION_DAYS || "90"
 };
 
-const server = createServer(async (req, res) => {
-  try {
-    const protocol = req.headers["x-forwarded-proto"] || "http";
-    const host = req.headers.host || "localhost";
-    const url = `${protocol}://${host}${req.url}`;
-
-    const request = new Request(url, {
-      method: req.method,
-      headers: req.headers,
-      body: ["GET", "HEAD"].includes(req.method) ? undefined : req,
-      duplex: "half"
-    });
-
-    const response = await worker.fetch(request, env);
-
-    res.statusCode = response.status;
-
-    for (const [name, value] of response.headers) {
-      if (name.toLowerCase() !== "set-cookie") {
-        res.setHeader(name, value);
-      }
-    }
-
-    const cookies = response.headers.getSetCookie?.() || [];
-    if (cookies.length) {
-      res.setHeader("Set-Cookie", cookies);
-    }
-
-    if (req.method === "HEAD" || response.status === 204) {
-      res.end();
-    } else {
-      res.end(Buffer.from(await response.arrayBuffer()));
-    }
-  } catch (error) {
-    console.error("请求处理失败：", error);
-    if (!res.headersSent) {
-      res.writeHead(500, { "content-type": "application/json; charset=utf-8" });
-    }
-    res.end(JSON.stringify({ ok: false, error: "服务器内部错误" }));
-  }
-});
-
-server.listen(PORT, HOST, () => {
-  console.log(`食堂签到系统已启动：http://${HOST}:${PORT}`);
+const app = createApp({ worker, env });
+const server = app.listen(PORT, HOST, () => {
+  console.log(`食堂签到系统（Express）已启动：http://${HOST}:${PORT}`);
   console.log(`SQLite 数据库：${DB_PATH}`);
 });
 
-function shutdown() {
+let shuttingDown = false;
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`收到 ${signal}，正在关闭服务…`);
   server.close(() => {
     env.DB.close();
     process.exit(0);
   });
+  setTimeout(() => process.exit(1), 10000).unref();
 }
 
-process.on("SIGTERM", shutdown);
-process.on("SIGINT", shutdown);
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
