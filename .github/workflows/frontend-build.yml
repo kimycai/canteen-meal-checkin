@@ -3,7 +3,8 @@ name: Application checks
 on:
   push:
     branches:
-      - refactor/vue-frontend-separation
+      - mainline
+      - main
     paths:
       - "server/**"
       - "src/**"
