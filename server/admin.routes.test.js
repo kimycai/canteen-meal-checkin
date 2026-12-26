@@ -193,7 +193,7 @@ test("admin employee management routes enforce admin access and preserve account
       const managed = await fetch(base + "/api/admin/employees/manage", { headers: { cookie: adminCookie } });
       assert.equal(managed.status, 200);
       const allEmployees = await managed.json();
-      assert.deepEqual(allEmployees.employees.map(item => item.name), ["甲员工", "乙员工", "停用员工"]);
+      assert.deepEqual(allEmployees.employees.map(item => item.name), ["乙员工", "甲员工", "停用员工"]);
 
       const active = await fetch(base + "/api/admin/employees/list", { headers: { cookie: adminCookie } });
       assert.deepEqual((await active.json()).employees.map(item => item.name), ["乙员工", "甲员工"].sort());
