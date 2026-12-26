@@ -34,6 +34,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Check backend JavaScript
         run: npm run check
+      - name: Test Express adapter
+        run: npm test
 
   frontend-build:
     runs-on: ubuntu-latest
