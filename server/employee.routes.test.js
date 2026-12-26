@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { createApp } from "./app.js";
-import { createDatabase } from "./db.js";
 import { hashPasscode } from "../src/index.js";
 
 async function withServer(app, run) {
@@ -18,8 +17,6 @@ async function withServer(app, run) {
 }
 
 async function fixture() {
-  const DB = createDatabase(":memory:");
-  DB._unused = undefined;
   const schema = readFileSync(new URL("../schema.sql", import.meta.url), "utf8");
   // Initialize the in-memory database using the same schema as production.
   const { DatabaseSync } = await import("node:sqlite");
