@@ -1,5 +1,6 @@
 import express from "express";
 import { createEmployeeRouter } from "./routes/employee.js";
+import { createPublicRouter } from "./routes/public.js";
 
 /**
  * Express HTTP adapter for the existing business handler.
@@ -21,6 +22,7 @@ export function createApp({ worker, env }) {
   app.set("trust proxy", 1);
 
   app.use(createEmployeeRouter({ env }));
+  app.use(createPublicRouter({ env }));
 
   app.use(async (req, res) => {
     try {
