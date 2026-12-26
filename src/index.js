@@ -83,6 +83,48 @@ const RESPONSIVE_STYLE = "@media(max-width:700px){\n"+
 "#dashboard table td,#dashboard table th{vertical-align:top}\n"+
 "}\n"+
 "@media(max-width:380px){#employeeManageList .row{grid-template-columns:minmax(0,1fr) auto auto}#employeeManageList .row button{min-width:50px;font-size:12px;padding:8px 6px}#dashboard .card .row>div:last-child{flex-basis:100%}}\n";
+RESPONSIVE_STYLE += "@media(max-width:700px){\n"+
+"body:has(#dashboard) .wrap,body:has(#cMonthly) .wrap{max-width:100%;padding:12px 10px 28px}\n"+
+"#dashboard>.card,#dashboard #monthlyDetailsView{border-radius:16px;padding:14px 12px;margin:12px 0}\n"+
+"#dashboard>.row{position:sticky;top:0;z-index:5;background:#f3f6f4;padding:8px 2px}\n"+
+"#dashboard>.card>h2{font-size:18px;line-height:1.4}\n"+
+"#dashboard .card .row{gap:8px;flex-wrap:wrap}\n"+
+"#dashboard .card .row>div{flex:1 1 150px;min-width:0}\n"+
+"#dashboard button{min-height:46px;padding:11px 14px}\n"+
+"#dashboard input,#dashboard select{min-height:46px}\n"+
+"#dashboard #monthlyResult table,#cMonthly table{display:block;width:100%;overflow:visible;white-space:normal;border-collapse:separate;border-spacing:0 9px}\n"+
+"#dashboard #monthlyResult thead,#cMonthly thead{display:none}\n"+
+"#dashboard #monthlyResult tbody,#cMonthly tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}\n"+
+"#dashboard #monthlyResult tr,#cMonthly tr{display:flex;flex-direction:column;min-width:0;background:#f7faf8;border:1px solid #e3ebe5;border-radius:12px;padding:9px}\n"+
+"#dashboard #monthlyResult td,#cMonthly td{display:flex;justify-content:space-between;align-items:center;gap:6px;border:0;padding:5px 2px;white-space:normal;overflow-wrap:anywhere}\n"+
+"#dashboard #monthlyResult td:first-child,#cMonthly td:first-child{font-weight:700;font-size:15px;color:#176b55;border-bottom:1px solid #e3ebe5;padding-bottom:8px;margin-bottom:3px}\n"+
+"#dashboard #monthlyResult td:nth-child(2):before,#cMonthly td:nth-child(2):before{content:'早餐'}\n"+
+"#dashboard #monthlyResult td:nth-child(3):before,#cMonthly td:nth-child(3):before{content:'午餐'}\n"+
+"#dashboard #monthlyResult td:nth-child(4):before,#cMonthly td:nth-child(4):before{content:'晚餐'}\n"+
+"#dashboard #monthlyResult td:nth-child(5):before,#cMonthly td:nth-child(5):before{content:'详情'}\n"+
+"#dashboard #monthlyResult td:before,#cMonthly td:before{font-size:12px;color:#66736d}\n"+
+"#dashboard #monthlyResult td button,#cMonthly td button{min-height:36px;margin:0;padding:7px 12px}\n"+
+"#dashboard #monthlyDetailsResult{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}\n"+
+"#dashboard #monthlyDetailsResult table{display:table;width:max-content;min-width:100%;white-space:nowrap;overflow:visible}\n"+
+"#employeeManageList{display:grid;grid-template-columns:1fr;gap:9px}\n"+
+"#employeeManageList>.row{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto!important;gap:7px!important;align-items:center;background:#f7faf8;border:1px solid #e3ebe5;border-radius:12px;padding:11px!important}\n"+
+"#employeeManageList>.row>div{min-width:0;overflow-wrap:anywhere}\n"+
+"#employeeManageList button{min-height:40px;padding:8px 10px!important;margin:0!important;font-size:13px!important}\n"+
+"#dashboard #todayLabel,#dashboard #tomorrowLabel{display:inline-block}\n"+
+"#dashboard>.card table{font-size:13px}\n"+
+"#dashboard>.card table td,#dashboard>.card table th{padding:9px 6px}\n"+
+"#dashboard #adminOperationLogs>div{padding:11px 2px!important;line-height:1.55}\n"+
+"#cMonthly table{font-size:13px}\n"+
+"#cDetailCard{margin-top:12px}\n"+
+"#cDetailBody{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}\n"+
+"#cDetailBody table{display:table;width:max-content;min-width:100%;white-space:nowrap;overflow:visible}\n"+
+"#cDetailTitle>div{display:block;line-height:1.35}\n"+
+"}\n"+
+"@media(max-width:390px){\n"+
+"#dashboard #monthlyResult tbody,#cMonthly tbody{grid-template-columns:1fr}\n"+
+"#employeeManageList>.row{grid-template-columns:minmax(0,1fr) auto auto!important;gap:5px!important}\n"+
+"#employeeManageList button{padding:8px 7px!important;font-size:12px!important}\n"+
+"}\n";
 function page(title, html, script) {
   return new Response("<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"theme-color\" content=\"#176b55\"><title>"+title+"</title><style>"+STYLE+RESPONSIVE_STYLE+"</style></head><body><main class=\"wrap\">"+html+"</main><script>"+script+"</script></body></html>", { headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"} });
 }
