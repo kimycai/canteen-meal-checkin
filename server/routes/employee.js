@@ -181,7 +181,7 @@ export function createEmployeeRouter({ env }) {
 
       const uniqueDates = new Set();
       for (const date of dates) {
-        if (typeof date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+        if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
           return fail(res, "报备日期格式无效");
         }
         const parsed = new Date(date + "T00:00:00Z");
