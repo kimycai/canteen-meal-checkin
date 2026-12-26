@@ -1,6 +1,10 @@
 # 企业食堂三餐签到系统
 
-基于 Node.js 22 + SQLite + 原生 HTML/CSS/JavaScript 的扫码网页应用。当前 Oracle 预览分支使用本地 SQLite，不依赖 Cloudflare Workers 或 D1。
+**版本说明：** 本代码对应前后端分离改造之前的版本，也是 Oracle 正式环境曾实际部署运行的版本。该版本采用 Node.js + SQLite，员工端和管理端页面由后端提供，前端使用原生 HTML/CSS/JavaScript，尚未采用后续的 Vue 前端与 Express API 分离架构。
+
+本版本的历史正式部署代码提交为 `e9ad99350f7e08e83d89c25bee62489d4884549a`。该提交可用于查阅和恢复这一时期的代码。README 后续文档更新不会改变该历史提交本身。
+
+基于 Node.js 22 + SQLite + 原生 HTML/CSS/JavaScript 的扫码网页应用。本版本使用本地 SQLite，不依赖 Cloudflare Workers 或 D1。
 
 ## 功能
 
@@ -50,6 +54,8 @@ DB_PATH=/绝对路径/preview-data/canteen.db npm run db:init
 
 初始化脚本读取项目根目录的 `schema.sql`，自动创建数据库目录和表结构。表均使用 `IF NOT EXISTS`，不会删除已有数据。
 
+**注意：** 重新部署或测试时，应使用独立的数据库路径。不要对已有正式数据库执行初始化、覆盖或清理操作；部署前先备份数据库。
+
 ## 启动服务
 
 ```bash
@@ -59,7 +65,7 @@ npm start
 如需指定预览端口和数据库路径：
 
 ```bash
-HOST=127.0.0.1 PORT=3001 DB_PATH=/绝对路径/preview-data/canteen.db npm start
+HOST=127.0.0.1 PORT=3001 DB_PATH=/绝对路径/preview-data/canteen-preview.db npm start
 ```
 
 生产部署建议使用 systemd 管理进程，并通过权限为仅 root 可读的环境变量文件提供密码和密钥。不要将 Node 服务端口直接暴露到公网；应由 Nginx 反向代理。
@@ -70,13 +76,11 @@ HOST=127.0.0.1 PORT=3001 DB_PATH=/绝对路径/preview-data/canteen.db npm start
 npm run check
 ```
 
-## Oracle 预览环境建议
+## Oracle 部署说明
 
-预览目录与正式目录必须分离，预览数据库必须使用独立路径，例如：
+本版本曾在 Oracle Ubuntu 服务器上作为正式环境运行。历史部署使用 Node.js 22、SQLite、systemd 和 Nginx 反向代理。重新部署时仍需按目标服务器实际情况配置 Node.js、环境变量、数据库路径、systemd 服务和 Nginx。
 
-`/home/ubuntu/canteen-meal-checkin-preview/data/canteen-preview.db`
-
-建议预览服务只监听 `127.0.0.1:3001`，正式服务继续使用原有端口和数据库。不要复制生产 SQLite 数据库、生产环境变量文件或任何密钥到预览环境。
+如果只是恢复或测试本历史版本，建议使用独立目录、独立端口和独立 SQLite 数据库；不要覆盖当前运行中的新版本，也不要直接复用当前生产环境的数据库或密钥。
 
 ## 项目结构
 
