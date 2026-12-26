@@ -51,7 +51,7 @@ test("employee makeup check-in validates ownership, date range and duplicate rec
     assert.deepEqual(await success.json(), { ok: true, date: yesterday, meal: "breakfast" });
 
     const record = await DB.prepare("SELECT employee_id,meal_date,meal_type,source FROM meal_attendance").first();
-    assert.deepEqual(record, {
+    assert.deepEqual({ ...record }, {
       employee_id: 1,
       meal_date: yesterday,
       meal_type: "breakfast",
@@ -59,7 +59,7 @@ test("employee makeup check-in validates ownership, date range and duplicate rec
     });
 
     const log = await DB.prepare("SELECT action_type,employee_id,employee_name,record_date,meal_type FROM admin_operation_logs").first();
-    assert.deepEqual(log, {
+    assert.deepEqual({ ...log }, {
       action_type: "员工补签",
       employee_id: 1,
       employee_name: "员工甲",
