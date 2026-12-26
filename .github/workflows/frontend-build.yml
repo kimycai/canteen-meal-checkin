@@ -1,19 +1,41 @@
-name: Frontend build
+name: Application checks
 
 on:
   push:
     branches:
       - refactor/vue-frontend-separation
     paths:
+      - "server/**"
+      - "src/**"
       - "frontend/**"
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/frontend-build.yml"
   pull_request:
     paths:
+      - "server/**"
+      - "src/**"
       - "frontend/**"
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/frontend-build.yml"
 
 jobs:
-  build:
+  backend-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install backend dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check backend JavaScript
+        run: npm run check
+
+  frontend-build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
