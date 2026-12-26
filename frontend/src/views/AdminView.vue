@@ -1,0 +1,590 @@
+<script setup>
+import { computed, onMounted, ref } from "vue";
+import { api } from "../api/client.js";
+
+const authenticated = ref(false);
+const password = ref("");
+const busy = ref(false);
+const message = ref("");
+const isError = ref(false);
+const overview = ref(null);
+const employees = ref([]);
+const activeEmployees = ref([]);
+const logs = ref([]);
+const newName = ref("");
+const newPasscode = ref("");
+const manualDate = ref(new Date().toLocaleDateString("en-CA"));
+const manualMeal = ref("breakfast");
+const targetEmployeeId = ref("");
+const month = ref(new Date().toLocaleDateString("en-CA").slice(0, 7));
+const monthlyEmployees = ref([]);
+const selectedEmployee = ref(null);
+const detailData = ref(null);
+const cleanupPreview = ref(null);
+const clearPreview = ref(null);
+const loadingMonthly = ref(false);
+const meals = [
+  { id: "breakfast", label: "早餐" },
+  { id: "lunch", label: "午餐" },
+  { id: "dinner", label: "晚餐" }
+];
+
+const detailDays = computed(() => {
+  if (!detailData.value || !selectedEmployee.value) return [];
+  const [year, monthNumber] = month.value.split("-").map(Number);
+  const dayCount = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  const today = new Date().toLocaleDateString("en-CA");
+  const employeeId = selectedEmployee.value.id;
+  const attendance = new Map(detailData.value.attendance.map(item => [
+    item.employee_id + "|" + item.meal_date + "|" + item.meal_type, item
+  ]));
+  const absences = new Map(detailData.value.absences.map(item => [
+    item.employee_id + "|" + item.meal_date + "|" + item.meal_type, item
+  ]));
+  return Array.from({ length: dayCount }, (_, index) => {
+    const day = index + 1;
+    const date = month.value + "-" + String(day).padStart(2, "0");
+    const cells = meals.map(meal => {
+      if (date > today) return "";
+      const key = employeeId + "|" + date + "|" + meal.id;
+      const record = attendance.get(key);
+      if (record) return record.source === "admin" ? "管理员补录" : "员工签到";
+      return absences.has(key) ? "未就餐报备" : "-";
+    });
+    return { date: String(day).padStart(2, "0") + "日", cells };
+  });
+});
+
+function notify(text, error = false) {
+  message.value = text;
+  isError.value = error;
+}
+function mealLabel(id) {
+  return meals.find(item => item.id === id)?.label || id;
+}
+function attendanceNames(list) {
+  return list?.length ? list.map(item => item.name).join("、") : "暂无";
+}
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+async function loadOverview() {
+  overview.value = await api("/api/admin/overview");
+}
+async function loadEmployees() {
+  const data = await api("/api/admin/employees/manage");
+  employees.value = data.employees || [];
+  const active = await api("/api/admin/employees/list");
+  activeEmployees.value = active.employees || [];
+  if (!targetEmployeeId.value && activeEmployees.value.length) {
+    targetEmployeeId.value = String(activeEmployees.value[0].id);
+  }
+  if (targetEmployeeId.value && !activeEmployees.value.some(item => String(item.id) === String(targetEmployeeId.value))) {
+    targetEmployeeId.value = activeEmployees.value.length ? String(activeEmployees.value[0].id) : "";
+  }
+}
+async function loadLogs() {
+  const data = await api("/api/admin/operation-logs");
+  logs.value = data.logs || [];
+}
+async function loadCleanupPreview() {
+  cleanupPreview.value = await api("/api/admin/cleanup/preview");
+}
+async function loadClearPreview() {
+  clearPreview.value = await api("/api/admin/attendance/clear-preview");
+}
+async function refreshDashboard() {
+  try {
+    await Promise.all([
+      loadOverview(),
+      loadEmployees(),
+      loadLogs(),
+      loadCleanupPreview(),
+      loadClearPreview()
+    ]);
+  } catch (error) {
+    notify(error.message, true);
+    if (/请先以管理员身份登录/.test(error.message)) authenticated.value = false;
+  }
+}
+async function login() {
+  if (busy.value) return;
+  busy.value = true;
+  try {
+    await api("/api/admin/login", { method: "POST", body: { password: password.value } });
+    password.value = "";
+    authenticated.value = true;
+    notify("管理员登录成功");
+    await refreshDashboard();
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    busy.value = false;
+  }
+}
+async function logout() {
+  if (busy.value) return;
+  busy.value = true;
+  try {
+    await api("/api/logout", { method: "POST", body: {} });
+    authenticated.value = false;
+    overview.value = null;
+    employees.value = [];
+    activeEmployees.value = [];
+    logs.value = [];
+    notify("已退出管理员登录");
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    busy.value = false;
+  }
+}
+async function addEmployee() {
+  if (busy.value) return;
+  busy.value = true;
+  try {
+    await api("/api/admin/employees", {
+      method: "POST",
+      body: { name: newName.value.trim(), passcode: newPasscode.value }
+    });
+    newName.value = "";
+    newPasscode.value = "";
+    notify("员工创建成功");
+    await refreshDashboard();
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    busy.value = false;
+  }
+}
+async function changeEmployeeStatus(employee) {
+  const action = employee.active ? "停用" : "恢复";
+  if (!window.confirm("确定要" + action + "员工「" + employee.name + "」吗？")) return;
+  busy.value = true;
+  try {
+    await api("/api/admin/employees/status", {
+      method: "POST",
+      body: { employeeId: employee.id, active: employee.active ? 0 : 1 }
+    });
+    notify("员工" + action + "成功");
+    await refreshDashboard();
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    busy.value = false;
+  }
+}
+async function deleteEmployee(employee) {
+  if (!window.confirm("确定要删除员工「" + employee.name + "」吗？删除后无法恢复；如果已有签到或报备历史，系统将拒绝删除。")) return;
+  busy.value = true;
+  try {
+    await api("/api/admin/employees/delete", { method: "POST", body: { employeeId: employee.id } });
+    notify("员工已删除");
+    await refreshDashboard();
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    busy.value = false;
+  }
+}
+async function submitManualAttendance() {
+  if (!targetEmployeeId.value) return notify("请先选择员工", true);
+  busy.value = true;
+  try {
+    await api("/api/admin/attendance", {
+      method: "POST",
+      body: { employeeId: Number(targetEmployeeId.value), date: manualDate.value, meal: manualMeal.value }
+    });
+    notify("已补录签到");
+    await refreshDashboard();
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    busy.value = false;
+  }
+}
+async function submitManualAbsence() {
+  if (manualMeal.value !== "lunch") return notify("不就餐报备仅支持午餐，请先将餐次切换为午餐。", true);
+  if (!targetEmployeeId.value) return notify("请先选择员工", true);
+  busy.value = true;
+  try {
+    await api("/api/admin/absence", {
+      method: "POST",
+      body: { employeeId: Number(targetEmployeeId.value), date: manualDate.value, meal: "lunch" }
+    });
+    notify("已补录午餐不就餐报备");
+    await refreshDashboard();
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    busy.value = false;
+  }
+}
+async function queryMonthly() {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month.value)) return notify("请选择有效的统计月份", true);
+  loadingMonthly.value = true;
+  selectedEmployee.value = null;
+  detailData.value = null;
+  try {
+    const data = await api("/api/admin/monthly-summary?month=" + encodeURIComponent(month.value));
+    monthlyEmployees.value = data.employees || [];
+    notify("月度统计已更新");
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    loadingMonthly.value = false;
+  }
+}
+async function showMonthlyDetails(employee) {
+  loadingMonthly.value = true;
+  try {
+    const query = "/api/admin/monthly-details?month=" + encodeURIComponent(month.value)
+      + "&employeeId=" + encodeURIComponent(employee.id);
+    detailData.value = await api(query);
+    selectedEmployee.value = employee;
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    loadingMonthly.value = false;
+  }
+}
+function backToMonthly() {
+  selectedEmployee.value = null;
+  detailData.value = null;
+}
+async function refreshCleanupPreview() {
+  try {
+    await loadCleanupPreview();
+    notify("待清理数量已刷新");
+  } catch (error) {
+    notify(error.message, true);
+  }
+}
+async function executeCleanup() {
+  busy.value = true;
+  try {
+    const preview = await api("/api/admin/cleanup/preview");
+    const total = preview.attendanceCount + preview.absenceCount + preview.operationLogCount;
+    if (!total) {
+      notify("没有需要清理的历史记录");
+      return;
+    }
+    const detail = "清理截止日期：" + preview.cutoffDate + "之前\n"
+      + "签到记录：" + preview.attendanceCount + "条\n"
+      + "午餐报备：" + preview.absenceCount + "条\n"
+      + "管理员操作记录：" + preview.operationLogCount + "条\n\n"
+      + "员工账号不会删除。此操作无法撤销，确定继续吗？";
+    if (!window.confirm(detail)) return;
+    const result = await api("/api/admin/cleanup/execute", { method: "POST", body: {} });
+    notify("清理完成：签到 " + result.attendanceDeleted + " 条，报备 " + result.absenceDeleted + " 条，操作记录 " + result.operationLogsDeleted + " 条");
+    await loadCleanupPreview();
+    await loadLogs();
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    busy.value = false;
+  }
+}
+async function refreshClearPreview() {
+  try {
+    await loadClearPreview();
+    notify("当前签到和报备数量已刷新");
+  } catch (error) {
+    notify(error.message, true);
+  }
+}
+async function clearAttendance() {
+  busy.value = true;
+  try {
+    const preview = await api("/api/admin/attendance/clear-preview");
+    const total = preview.attendanceCount + preview.absenceCount;
+    if (!total) {
+      notify("当前没有签到或报备记录，无需清空");
+      return;
+    }
+    const detail = "即将永久清空全部日期的数据：\n"
+      + "三餐签到记录（含管理员补录）：" + preview.attendanceCount + " 条\n"
+      + "午餐不就餐报备：" + preview.absenceCount + " 条\n\n"
+      + "员工资料、签到码、管理员账号及管理员操作日志均保留。此操作无法撤销，确定清空吗？";
+    if (!window.confirm(detail)) return;
+    const result = await api("/api/admin/attendance/clear", { method: "POST", body: {} });
+    notify("清空完成：签到记录 " + result.attendanceDeleted + " 条，午餐报备 " + result.absenceDeleted + " 条；员工资料未受影响。");
+    await loadClearPreview();
+    await refreshDashboard();
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    busy.value = false;
+  }
+}
+
+onMounted(async () => {
+  try {
+    await api("/api/admin/overview");
+    authenticated.value = true;
+    await refreshDashboard();
+  } catch {
+    authenticated.value = false;
+  }
+});
+</script>
+
+<template>
+  <section class="admin-page">
+    <header class="admin-heading">
+      <h2>食堂管理后台</h2>
+      <p class="muted">今日签到与明日备餐一览</p>
+    </header>
+
+    <section v-if="!authenticated" class="admin-panel login-panel">
+      <h3>管理员登录</h3>
+      <form @submit.prevent="login">
+        <label for="admin-password">管理员密码</label>
+        <input id="admin-password" v-model="password" type="password" autocomplete="current-password" required />
+        <button type="submit" :disabled="busy">{{ busy ? "正在登录…" : "登录" }}</button>
+      </form>
+    </section>
+
+    <template v-else>
+      <div class="admin-toolbar">
+        <strong>食堂运营总览</strong>
+        <button class="secondary" type="button" @click="logout" :disabled="busy">退出</button>
+      </div>
+
+      <section class="admin-panel">
+        <h3>月度就餐统计</h3>
+        <p class="muted">按员工统计指定月份的实际签到次数，包含员工签到和管理员补录。</p>
+        <div class="query-row">
+          <label for="admin-month">统计月份</label>
+          <input id="admin-month" v-model="month" type="month" />
+          <button type="button" @click="queryMonthly" :disabled="loadingMonthly">查询统计</button>
+        </div>
+        <p v-if="loadingMonthly" class="muted">正在加载统计…</p>
+        <template v-else-if="!selectedEmployee">
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>员工</th><th>早餐</th><th>午餐</th><th>晚餐</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr v-for="employee in monthlyEmployees" :key="employee.id">
+                  <td>{{ employee.name }}</td>
+                  <td>{{ employee.breakfastCount || 0 }}</td>
+                  <td>{{ employee.lunchCount || 0 }}</td>
+                  <td>{{ employee.dinnerCount || 0 }}</td>
+                  <td><button class="text-button" type="button" @click="showMonthlyDetails(employee)" :disabled="loadingMonthly">明细</button></td>
+                </tr>
+                <tr v-if="!monthlyEmployees.length"><td colspan="5">请选择月份并查询，或暂无员工数据。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+        <template v-else>
+          <div class="detail-toolbar">
+            <h4>{{ selectedEmployee.name }} · {{ month }} 每日就餐明细</h4>
+            <button class="secondary" type="button" @click="backToMonthly">返回月度统计</button>
+          </div>
+          <div class="table-scroll" v-if="detailData">
+            <table class="detail-table">
+              <thead><tr><th>日期</th><th>早餐</th><th>午餐</th><th>晚餐</th></tr></thead>
+              <tbody>
+                <tr v-for="day in detailDays" :key="day.date">
+                  <td>{{ day.date }}</td>
+                  <td v-for="(cell, index) in day.cells" :key="index">{{ cell }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p v-if="selectedEmployee.active === 0" class="muted small">该员工目前已停用；此处仍保留其历史就餐记录。</p>
+        </template>
+      </section>
+
+      <section class="admin-panel">
+        <h3>今日签到统计 <span class="muted">{{ overview?.today }}</span></h3>
+        <p class="muted">按餐次查看今天实际完成签到的员工。</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>餐次</th><th>签到人数</th><th>签到名单</th></tr></thead>
+            <tbody>
+              <tr v-for="meal in meals" :key="meal.id">
+                <td>{{ meal.label }}</td>
+                <td>{{ overview?.meals?.[meal.id]?.attendanceCount ?? 0 }}</td>
+                <td>{{ attendanceNames(overview?.meals?.[meal.id]?.attendances) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="admin-panel">
+        <h3>明日午餐备餐统计 <span class="muted">{{ overview?.tomorrow }}</span></h3>
+        <p class="muted">预计备餐 = 在职员工 - 午餐有效不就餐报备人数。</p>
+        <div class="table-scroll">
+          <table>
+            <tbody>
+              <tr><th>在职员工</th><th>午餐报备人数</th><th>预计备餐</th></tr>
+              <tr>
+                <td>{{ overview?.activeCount ?? 0 }}</td>
+                <td>{{ overview?.meals?.lunch?.absenceCount ?? 0 }}</td>
+                <td>{{ overview?.meals?.lunch?.expectedCount ?? 0 }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">不就餐报备名单：{{ attendanceNames(overview?.meals?.lunch?.absences) }}</p>
+      </section>
+
+      <section class="admin-panel">
+        <h3>新增员工</h3>
+        <form @submit.prevent="addEmployee">
+          <label for="new-employee-name">员工姓名</label>
+          <input id="new-employee-name" v-model="newName" placeholder="姓名" required />
+          <label for="new-employee-code">个人签到码（至少4位）</label>
+          <input id="new-employee-code" v-model="newPasscode" type="password" inputmode="numeric" minlength="4" maxlength="64" required />
+          <button type="submit" :disabled="busy">创建员工</button>
+        </form>
+      </section>
+
+      <section class="admin-panel">
+        <h3>员工管理</h3>
+        <p class="muted">可停用、恢复员工账号；删除仅允许没有历史记录的员工。</p>
+        <div class="employee-list">
+          <div v-for="employee in employees" :key="employee.id" class="employee-row">
+            <div class="employee-info">
+              <strong>{{ employee.name }}</strong>
+              <span class="muted small">{{ employee.active ? "在职" : "已停用" }}</span>
+            </div>
+            <button class="secondary compact" type="button" @click="changeEmployeeStatus(employee)" :disabled="busy">{{ employee.active ? "停用" : "恢复" }}</button>
+            <button class="danger compact" type="button" @click="deleteEmployee(employee)" :disabled="busy">删除</button>
+          </div>
+          <p v-if="!employees.length" class="muted">暂无员工</p>
+        </div>
+      </section>
+
+      <section class="admin-panel">
+        <h3>管理员补录</h3>
+        <p class="muted">选择日期和餐次，为员工补录实际签到；不就餐报备仅限午餐。</p>
+        <div class="form-grid">
+          <div><label for="manual-date">日期</label><input id="manual-date" v-model="manualDate" type="date" /></div>
+          <div><label for="manual-meal">餐次</label><select id="manual-meal" v-model="manualMeal"><option v-for="meal in meals" :key="meal.id" :value="meal.id">{{ meal.label }}</option></select></div>
+        </div>
+        <label for="manual-employee">员工</label>
+        <select id="manual-employee" v-model="targetEmployeeId">
+          <option value="" disabled>请选择员工</option>
+          <option v-for="employee in activeEmployees" :key="employee.id" :value="String(employee.id)">{{ employee.name }}</option>
+        </select>
+        <div class="action-row">
+          <button type="button" @click="submitManualAttendance" :disabled="busy || !targetEmployeeId">补录实际签到</button>
+          <button class="secondary" type="button" @click="submitManualAbsence" :disabled="busy || !targetEmployeeId">补录午餐不就餐报备</button>
+        </div>
+      </section>
+
+      <section class="admin-panel">
+        <h3>补录历史记录</h3>
+        <p class="muted">显示最近两个月管理员补录及取消报备的操作记录。</p>
+        <div class="operation-logs">
+          <div v-for="(log, index) in logs" :key="log.created_at + index" class="log-row">
+            <strong>{{ log.action_type }} · {{ log.employee_name }}</strong>
+            <span class="muted small">{{ log.record_date }} · {{ mealLabel(log.meal_type) }} · 操作时间 {{ new Date(log.created_at).toLocaleString("zh-CN") }}</span>
+          </div>
+          <p v-if="!logs.length" class="muted">暂无补录历史</p>
+        </div>
+      </section>
+
+      <section class="admin-panel">
+        <h3>历史数据清理</h3>
+        <p class="muted">保留当月和上个月的数据，清理上上个月及更早的签到、午餐报备和管理员操作记录。</p>
+        <p>清理截止日期：<strong>{{ cleanupPreview?.cutoffDate || "尚未查询" }}</strong>（该日期之前）</p>
+        <div class="table-scroll">
+          <table><tbody>
+            <tr><td>签到记录</td><td>{{ cleanupPreview?.attendanceCount ?? "-" }} 条</td></tr>
+            <tr><td>午餐报备</td><td>{{ cleanupPreview?.absenceCount ?? "-" }} 条</td></tr>
+            <tr><td>管理员操作记录</td><td>{{ cleanupPreview?.operationLogCount ?? "-" }} 条</td></tr>
+          </tbody></table>
+        </div>
+        <div class="action-row">
+          <button class="secondary" type="button" @click="refreshCleanupPreview" :disabled="busy">刷新待清理数量</button>
+          <button class="danger" type="button" @click="executeCleanup" :disabled="busy">确认清理历史数据</button>
+        </div>
+        <p class="muted small">员工账号资料不会被清理。执行前会再次确认，清理后无法恢复，请确保重要数据已有备份。</p>
+      </section>
+
+      <section class="admin-panel">
+        <h3>一键清空签到数据</h3>
+        <p class="muted">清空全部日期的早餐、午餐、晚餐签到记录（包括管理员补录）和午餐不就餐报备。保留员工资料、员工签到码、管理员账号、管理员操作记录及系统配置。</p>
+        <div class="table-scroll">
+          <table><tbody>
+            <tr><td>三餐签到记录</td><td>{{ clearPreview?.attendanceCount ?? "-" }} 条</td></tr>
+            <tr><td>午餐不就餐报备</td><td>{{ clearPreview?.absenceCount ?? "-" }} 条</td></tr>
+          </tbody></table>
+        </div>
+        <div class="action-row">
+          <button class="secondary" type="button" @click="refreshClearPreview" :disabled="busy">刷新当前数据数量</button>
+          <button class="danger" type="button" @click="clearAttendance" :disabled="busy">一键清空签到数据</button>
+        </div>
+        <p class="muted small">此操作会清空所有日期的签到和报备记录，无法撤销；员工账号及管理员操作日志不会删除。</p>
+      </section>
+    </template>
+
+    <p v-if="message" class="feedback" :class="{ error: isError }" role="status">{{ message }}</p>
+  </section>
+</template>
+
+<style scoped>
+.admin-page { max-width: 960px; margin: 0 auto; }
+.admin-heading { margin-bottom: 16px; }
+.admin-heading h2 { margin: 0 0 5px; font-size: 24px; }
+.admin-heading p { margin: 0; }
+.admin-toolbar, .detail-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0; }
+.admin-panel { margin: 14px 0; padding: 18px; background: #fff; border: 1px solid #e1e9e4; border-radius: 14px; }
+.admin-panel h3 { margin: 0 0 12px; font-size: 18px; }
+.admin-panel h4 { margin: 0; font-size: 16px; }
+.admin-panel p { line-height: 1.6; }
+.admin-panel form { display: grid; gap: 8px; }
+.admin-panel label { display: block; margin: 9px 0 5px; color: #42534a; font-size: 14px; }
+.admin-panel input, .admin-panel select { width: 100%; min-width: 0; min-height: 42px; padding: 9px 11px; border: 1px solid #cbd8d0; border-radius: 8px; background: #fff; }
+.admin-panel button { min-height: 40px; padding: 9px 13px; border: 0; border-radius: 8px; background: #176b55; color: #fff; font-weight: 600; cursor: pointer; }
+.admin-panel button:disabled { opacity: .5; cursor: not-allowed; }
+.admin-panel button.secondary { background: #e8f1ec; color: #176b55; }
+.admin-panel button.danger { background: #a33c36; color: #fff; }
+.admin-panel button.compact, .admin-panel button.text-button { min-height: 34px; padding: 7px 10px; font-size: 13px; }
+.admin-panel button.text-button { background: #e8f1ec; color: #176b55; }
+.query-row { display: flex; align-items: end; gap: 9px; flex-wrap: wrap; margin: 12px 0; }
+.query-row label { margin: 0; }
+.query-row input { width: auto; min-width: 160px; }
+.table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+td, th { padding: 9px 8px; border-bottom: 1px solid #e4ebe6; text-align: left; vertical-align: top; }
+th { color: #617068; font-weight: 600; white-space: nowrap; }
+.detail-table { min-width: 390px; }
+.employee-list { margin-top: 8px; }
+.employee-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid #e7ece8; }
+.employee-info { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.employee-info strong { font-size: 15px; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.action-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.operation-logs { display: grid; gap: 0; }
+.log-row { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid #e7ece8; }
+.log-row strong { overflow-wrap: anywhere; }
+.muted { color: #66736d; font-size: 14px; }
+.small { font-size: 12px; }
+.feedback { margin-top: 14px; padding: 12px 14px; border-radius: 9px; background: #edf5ef; white-space: pre-wrap; line-height: 1.6; }
+.feedback.error { background: #fff0ee; color: #8d2d26; }
+@media (max-width: 600px) {
+  .admin-panel { padding: 15px 13px; }
+  .query-row { align-items: stretch; }
+  .query-row label { width: 100%; }
+  .query-row input { flex: 1; width: auto; }
+  .form-grid { grid-template-columns: 1fr; gap: 4px; }
+  .employee-row { grid-template-columns: minmax(0,1fr) auto auto; gap: 6px; }
+  .employee-row button { padding: 8px 7px; font-size: 12px; }
+  .action-row { display: grid; grid-template-columns: 1fr; }
+  .action-row button { width: 100%; margin: 0; }
+}
+@media (max-width: 380px) {
+  .admin-panel { padding: 13px 10px; }
+  .employee-row button { padding: 7px 5px; font-size: 11px; }
+  .detail-toolbar { align-items: flex-start; }
+}
+</style>
