@@ -461,7 +461,7 @@ onMounted(async () => {
         <p class="muted">不就餐报备名单：{{ attendanceNames(overview?.meals?.lunch?.absences) }}</p>
       </section>
 
-      <section id="employees" class="admin-panel">
+      <section class="admin-panel">
         <h3>新增员工</h3>
         <form @submit.prevent="addEmployee">
           <label for="new-employee-name">员工姓名</label>
@@ -472,7 +472,7 @@ onMounted(async () => {
         </form>
       </section>
 
-      <section class="admin-panel">
+      <section id="employees" class="admin-panel">
         <h3>员工管理</h3>
         <p class="muted">可停用、恢复员工账号；删除仅允许没有历史记录的员工。</p>
         <div class="employee-list">
