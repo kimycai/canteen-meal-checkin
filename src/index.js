@@ -52,6 +52,7 @@ const RESPONSIVE_STYLE = "@media(max-width:700px){\n"+
 ".card{padding:14px;margin:10px 0;border-radius:14px;box-shadow:0 2px 8px #163c280c}\n"+
 ".row{gap:8px;align-items:stretch}.row>div{min-width:0;flex:1 1 180px}.row>button{flex:0 0 auto;width:auto;align-self:end}\n"+
 "input,select{min-width:0;min-height:44px;font-size:16px;padding:11px 12px}\n"+
+"input[type=month]{min-width:190px;white-space:nowrap}\n"+
 "button{min-height:44px;padding:11px 14px;margin:7px 4px 0 0;font-size:15px;touch-action:manipulation}\n"+
 ".grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.grid>*{min-width:0}\n"+
 "table{display:block;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap;font-size:13px}\n"+
