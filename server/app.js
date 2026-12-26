@@ -1,4 +1,5 @@
 import express from "express";
+import { createEmployeeRouter } from "./routes/employee.js";
 
 /**
  * Express HTTP adapter for the existing business handler.
@@ -18,6 +19,8 @@ export function createApp({ worker, env }) {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
+
+  app.use(createEmployeeRouter({ env }));
 
   app.use(async (req, res) => {
     try {
