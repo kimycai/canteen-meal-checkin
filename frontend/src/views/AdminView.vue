@@ -11,6 +11,7 @@ const overview = ref(null);
 const employees = ref([]);
 const activeEmployees = ref([]);
 const logs = ref([]);
+const manualAbsences = ref([]);
 const newName = ref("");
 const newPasscode = ref("");
 const manualDate = ref(new Date().toLocaleDateString("en-CA"));
@@ -90,6 +91,24 @@ async function loadLogs() {
   const data = await api("/api/admin/operation-logs");
   logs.value = data.logs || [];
 }
+async function loadManualAbsences() {
+  if (!manualDate.value) { manualAbsences.value = []; return; }
+  const data = await api("/api/admin/absences?date=" + encodeURIComponent(manualDate.value));
+  manualAbsences.value = data.absences || [];
+}
+async function cancelManualAbsence(absence) {
+  if (!window.confirm("确定取消「" + absence.name + "」" + absence.meal_date + "的午餐不就餐报备吗？")) return;
+  busy.value = true;
+  try {
+    await api("/api/admin/absence/cancel", { method: "POST", body: { id: absence.id } });
+    notify("已取消午餐不就餐报备");
+    await Promise.all([loadManualAbsences(), loadLogs(), loadOverview()]);
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    busy.value = false;
+  }
+}
 async function loadCleanupPreview() {
   cleanupPreview.value = await api("/api/admin/cleanup/preview");
 }
@@ -102,6 +121,7 @@ async function refreshDashboard() {
       loadOverview(),
       loadEmployees(),
       loadLogs(),
+      loadManualAbsences(),
       loadCleanupPreview(),
       loadClearPreview()
     ]);
@@ -466,7 +486,7 @@ onMounted(async () => {
         <h3>管理员补录</h3>
         <p class="muted">选择日期和餐次，为员工补录实际签到；不就餐报备仅限午餐。</p>
         <div class="form-grid">
-          <div><label for="manual-date">日期</label><input id="manual-date" v-model="manualDate" type="date" /></div>
+          <div><label for="manual-date">日期</label><input id="manual-date" v-model="manualDate" type="date" @change="loadManualAbsences" /></div>
           <div><label for="manual-meal">餐次</label><select id="manual-meal" v-model="manualMeal"><option v-for="meal in meals" :key="meal.id" :value="meal.id">{{ meal.label }}</option></select></div>
         </div>
         <label for="manual-employee">员工</label>
@@ -477,6 +497,14 @@ onMounted(async () => {
         <div class="action-row">
           <button type="button" @click="submitManualAttendance" :disabled="busy || !targetEmployeeId">补录实际签到</button>
           <button class="secondary" type="button" @click="submitManualAbsence" :disabled="busy || !targetEmployeeId">补录午餐不就餐报备</button>
+        </div>
+        <div class="manual-absence-list">
+          <h4>{{ manualDate }} 有效午餐不就餐报备</h4>
+          <div v-for="absence in manualAbsences" :key="absence.id" class="absence-row">
+            <span>{{ absence.name }}</span>
+            <button class="danger compact" type="button" @click="cancelManualAbsence(absence)" :disabled="busy">取消报备</button>
+          </div>
+          <p v-if="!manualAbsences.length" class="muted small">该日期暂无有效午餐报备。</p>
         </div>
       </section>
 
