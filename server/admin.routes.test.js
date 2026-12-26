@@ -337,3 +337,96 @@ test("admin manual attendance, lunch absence cancellation and operation logs enf
     close();
   }
 });
+
+
+test("admin cleanup and clear-all routes enforce admin access and preserve employee accounts", async () => {
+  const { db, native, close } = await fixture();
+  const env = {
+    DB: db,
+    SESSION_SECRET: "test-session-secret",
+    SESSION_DAYS: "90",
+    ADMIN_SECRET: "test-admin-secret",
+    ADMIN_PASSWORD: "correct-admin-password",
+    APP_TIMEZONE: "Asia/Shanghai"
+  };
+  const worker = { async fetch() { return Response.json({ ok: false, error: "not found" }, { status: 404 }); } };
+  const app = createApp({ worker, env });
+  const adminToken = await createSession(env, { role: "admin" });
+  const adminCookie = cookie(adminToken, 3600).split(";")[0];
+  const employeeToken = await createSession(env, { role: "employee", id: 1, name: "甲员工" });
+  const employeeCookie = cookie(employeeToken, 3600).split(";")[0];
+  const today = todayInZone(env.APP_TIMEZONE);
+  const [year, month] = today.split("-").map(Number);
+  const cutoff = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10);
+  const beforeCutoff = new Date(new Date(cutoff + "T00:00:00Z").getTime() - 86400000).toISOString().slice(0, 10);
+
+  function post(base, path, session = adminCookie) {
+    return fetch(base + path, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(session ? { cookie: session } : {}) },
+      body: "{}"
+    });
+  }
+
+  try {
+    native.prepare("INSERT INTO meal_attendance(employee_id,meal_date,meal_type,checked_at,source) VALUES(?,?,?,?,?)")
+      .run(1, beforeCutoff, "breakfast", beforeCutoff + "T01:00:00.000Z", "employee");
+    native.prepare("INSERT INTO meal_attendance(employee_id,meal_date,meal_type,checked_at,source) VALUES(?,?,?,?,?)")
+      .run(1, cutoff, "lunch", cutoff + "T04:00:00.000Z", "admin");
+    native.prepare("INSERT INTO meal_absences(employee_id,meal_date,meal_type,submitted_at,status,source) VALUES(?,?,?,?,?,?)")
+      .run(2, beforeCutoff, "lunch", beforeCutoff + "T02:00:00.000Z", "active", "employee");
+    native.prepare("INSERT INTO meal_absences(employee_id,meal_date,meal_type,submitted_at,status,source) VALUES(?,?,?,?,?,?)")
+      .run(2, cutoff, "lunch", cutoff + "T02:00:00.000Z", "active", "employee");
+    native.exec("CREATE TABLE admin_operation_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, action_type TEXT NOT NULL, employee_id INTEGER, employee_name TEXT NOT NULL, record_date TEXT NOT NULL, meal_type TEXT NOT NULL, created_at TEXT NOT NULL)");
+    native.prepare("INSERT INTO admin_operation_logs(action_type,employee_id,employee_name,record_date,meal_type,created_at) VALUES(?,?,?,?,?,?)")
+      .run("旧操作", 1, "甲员工", beforeCutoff, "breakfast", beforeCutoff + "T03:00:00.000Z");
+    native.prepare("INSERT INTO admin_operation_logs(action_type,employee_id,employee_name,record_date,meal_type,created_at) VALUES(?,?,?,?,?,?)")
+      .run("保留操作", 1, "甲员工", cutoff, "lunch", cutoff + "T03:00:00.000Z");
+
+    await withServer(app, async base => {
+      const noAuth = await fetch(base + "/api/admin/cleanup/preview");
+      assert.equal(noAuth.status, 401);
+      const employeeDenied = await post(base, "/api/admin/cleanup/execute", employeeCookie);
+      assert.equal(employeeDenied.status, 401);
+      const clearDenied = await post(base, "/api/admin/attendance/clear");
+      assert.equal(clearDenied.status, 401);
+
+      const previewResponse = await fetch(base + "/api/admin/cleanup/preview", { headers: { cookie: adminCookie } });
+      assert.equal(previewResponse.status, 200);
+      const preview = await previewResponse.json();
+      assert.equal(preview.cutoffDate, cutoff);
+      assert.equal(preview.attendanceCount, 1);
+      assert.equal(preview.absenceCount, 1);
+      assert.equal(preview.operationLogCount, 1);
+
+      const cleanupResponse = await post(base, "/api/admin/cleanup/execute");
+      assert.equal(cleanupResponse.status, 200);
+      const cleanup = await cleanupResponse.json();
+      assert.equal(cleanup.cutoffDate, cutoff);
+      assert.equal(cleanup.attendanceDeleted, 1);
+      assert.equal(cleanup.absenceDeleted, 1);
+      assert.equal(cleanup.operationLogsDeleted, 1);
+      assert.equal(native.prepare("SELECT COUNT(*) AS n FROM meal_attendance").get().n, 1);
+      assert.equal(native.prepare("SELECT COUNT(*) AS n FROM meal_absences").get().n, 1);
+      assert.equal(native.prepare("SELECT action_type FROM admin_operation_logs").get().action_type, "保留操作");
+
+      const clearPreviewResponse = await fetch(base + "/api/admin/attendance/clear-preview", { headers: { cookie: adminCookie } });
+      const clearPreview = await clearPreviewResponse.json();
+      assert.equal(clearPreview.attendanceCount, 1);
+      assert.equal(clearPreview.absenceCount, 1);
+
+      const clearResponse = await post(base, "/api/admin/attendance/clear");
+      assert.equal(clearResponse.status, 200);
+      const cleared = await clearResponse.json();
+      assert.equal(cleared.attendanceDeleted, 1);
+      assert.equal(cleared.absenceDeleted, 1);
+      assert.equal(native.prepare("SELECT COUNT(*) AS n FROM meal_attendance").get().n, 0);
+      assert.equal(native.prepare("SELECT COUNT(*) AS n FROM meal_absences").get().n, 0);
+      assert.equal(native.prepare("SELECT COUNT(*) AS n FROM admin_operation_logs").get().n, 1);
+      assert.equal(native.prepare("SELECT COUNT(*) AS n FROM employees").get().n, 3);
+      assert.equal(native.prepare("SELECT COUNT(*) AS n FROM employees WHERE id=1 AND name='甲员工'").get().n, 1);
+    });
+  } finally {
+    close();
+  }
+});
