@@ -1,48 +1,88 @@
 # 企业食堂三餐签到系统
 
-基于 Cloudflare Workers + D1 + 原生 HTML/CSS/JavaScript 的微信扫码网页应用。
+基于 Node.js 22 + SQLite + 原生 HTML/CSS/JavaScript 的扫码网页应用。当前 Oracle 预览分支使用本地 SQLite，不依赖 Cloudflare Workers 或 D1。
 
-## 当前版本功能
+## 功能
 
-- 员工端：姓名 + 个人签到码登录；现场完成当天早餐、午餐或晚餐签到。
-- 员工端：提前一天提交次日不就餐报备；每人每餐每天最多一条有效记录。
-- 覆盖规则：员工已报备次日不就餐，但次日实际到场签到时，系统将原报备标记为 `overridden`，保留审计记录。
-- 管理端：访问 `/admin`，使用管理员密码登录。
-- 管理端：按日期、餐次查看在职人数、有效不就餐人数、预计备餐人数、实际签到人数及名单。
-- 管理端：创建员工账号；为指定员工、日期和餐次补录实际签到或不就餐报备。
+- 员工使用姓名和个人签到码登录。
+- 早餐、午餐、晚餐现场签到。
+- 仅支持提前提交次日午餐不就餐报备。
+- 管理端查看今日签到和次日午餐备餐统计。
+- 管理员创建、停用、恢复员工账号。
+- 管理员补录实际签到和午餐不就餐报备。
+- 按指定月份查看每位员工的实际就餐次数。
+- 按月份和员工查看每日三餐明细，区分员工签到、管理员补录、午餐不就餐报备。
+- 查看管理员操作记录及预览、执行历史数据清理。
 - 健康检查：`/health`。
 
-预计备餐人数 = 在职员工人数 - 有效不就餐报备人数。实际签到人数用于事后核对，不把未签到员工自动视为不就餐。
+月度就餐次数只统计实际签到（员工签到和管理员补录）；午餐不就餐报备不计为就餐。员工账号停用不影响其历史记录。
 
-## 部署前配置
+## 运行要求
 
-Worker 需要配置以下 Secrets（不要写入 Git，也不要把密钥发给他人）：
+- Node.js 22.24 或兼容的 Node.js 22 版本，需支持内置 `node:sqlite`。
+- Linux、Windows 或 macOS。
+- 本项目没有运行时第三方 npm 依赖。
 
-- `ADMIN_PASSWORD`：管理员登录密码。
-- `ADMIN_SECRET`：用于管理员密码校验的独立随机密钥。
-- `SESSION_SECRET`：用于签发登录会话的独立随机密钥。
+## 环境变量
 
-建议两个随机密钥分别生成，长度至少 32 字节。员工个人签到码由管理员在后台创建，数据库只保存 PBKDF2 哈希，不保存明文。
+通过系统环境或 systemd 的 `EnvironmentFile` 配置以下变量。不要把真实密钥写入 Git：
 
-## 数据库与项目隔离
+| 变量 | 说明 | 默认值 |
+|---|---|---|
+| `HOST` | 监听地址 | `127.0.0.1` |
+| `PORT` | 监听端口 | `3000` |
+| `DB_PATH` | SQLite 数据库绝对路径或相对路径 | `./data/canteen.db` |
+| `ADMIN_PASSWORD` | 管理员登录密码 | 无，必须配置 |
+| `ADMIN_SECRET` | 管理员密码校验用独立随机密钥 | 无，必须配置 |
+| `SESSION_SECRET` | 登录会话签名用独立随机密钥 | 无，必须配置 |
+| `APP_TIMEZONE` | 业务时区 | `Asia/Shanghai` |
+| `SESSION_DAYS` | 登录会话有效天数 | `90` |
 
-本项目使用独立 D1 数据库 `canteen-meal-checkin-db`。不要连接旧项目的生产 D1，也不要在新系统完整测试前替换旧二维码。
+`ADMIN_SECRET` 和 `SESSION_SECRET` 应分别使用独立的高强度随机值。不要复用生产环境的管理员密码或密钥。
+
+## 初始化 SQLite 数据库
+
+在项目根目录执行：
+
+```bash
+DB_PATH=/绝对路径/preview-data/canteen.db npm run db:init
+```
+
+初始化脚本读取项目根目录的 `schema.sql`，自动创建数据库目录和表结构。表均使用 `IF NOT EXISTS`，不会删除已有数据。
+
+## 启动服务
+
+```bash
+npm start
+```
+
+如需指定预览端口和数据库路径：
+
+```bash
+HOST=127.0.0.1 PORT=3001 DB_PATH=/绝对路径/preview-data/canteen.db npm start
+```
+
+生产部署建议使用 systemd 管理进程，并通过权限为仅 root 可读的环境变量文件提供密码和密钥。不要将 Node 服务端口直接暴露到公网；应由 Nginx 反向代理。
+
+## 代码检查
+
+```bash
+npm run check
+```
+
+## Oracle 预览环境建议
+
+预览目录与正式目录必须分离，预览数据库必须使用独立路径，例如：
+
+`/home/ubuntu/canteen-meal-checkin-preview/data/canteen-preview.db`
+
+建议预览服务只监听 `127.0.0.1:3001`，正式服务继续使用原有端口和数据库。不要复制生产 SQLite 数据库、生产环境变量文件或任何密钥到预览环境。
 
 ## 项目结构
 
-- `src/index.js`：Worker API、员工页面和管理页面
-- `schema.sql`：数据库结构
-- `wrangler.toml`：Worker 与 D1 绑定配置
-- `package.json`：本地开发脚本
-
-## 初始化
-
-1. 创建独立 D1 数据库。
-2. 将数据库 ID 写入 `wrangler.toml`。
-3. 在 D1 Console 执行 `schema.sql`。
-4. 配置上面的 Worker Secrets。
-5. 部署并完成登录、签到、报备、覆盖规则和管理统计测试。
-
-## 当前版本说明
-
-这是第一版可测试实现。员工停用/恢复、管理员撤销签到、报备记录的完整历史检索与编辑界面，以及更细致的操作审计页面，仍需后续补齐。正式投入使用前应先完成这些管理功能和端到端测试。
+- `src/index.js`：业务 API、员工页面和管理页面。
+- `server/server.js`：Node.js HTTP 服务入口及 SQLite 连接。
+- `server/db.js`：SQLite 到 D1 风格查询接口的适配层。
+- `server/init-db.js`：本地 SQLite 数据库初始化脚本。
+- `schema.sql`：数据库表结构。
+- `package.json`：Node.js 启动、初始化和检查命令。
