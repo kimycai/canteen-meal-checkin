@@ -22,6 +22,7 @@
 - 建立 Vue 3 + Vue Router + Vite 前端工程。
 - 员工端、公开查看端、管理员后台均已迁移为 Vue 页面。
 - 增加 Express 5 依赖和 `server/app.js`，由 Express 接管 Node HTTP 请求生命周期。
+- Express 可直接托管 `frontend/dist` 静态资源，并为 `/`、`/view`、`/admin` 提供 Vue Router SPA 入口；静态资源缺失时仍保留旧 Worker 兼容处理器兜底，API 路由优先处理。
 - `server/server.js` 已切换为 Express 启动入口。
 - Express 适配层保留原始请求流、查询参数、响应状态、响应头及 HttpOnly session Cookie，不在适配层解析或改写业务请求体。
 - 添加 Express 适配层自动化测试，并在 GitHub Actions 中加入后端语法检查、测试和前端构建。
@@ -46,7 +47,7 @@
 
 ## 下一阶段
 
-1. 补充前端日期工具和管理员月度明细状态修复后的 CI 验证。
-2. 前端静态资源托管与独立预览环境回归测试。
+1. 已增加 Express 静态资源托管及 `/`、`/view`、`/admin` SPA 路由回退，并增加静态资源、SPA 路由及旧 API 兼容层测试。
+2. 在隔离的预览端口和独立 SQLite 数据库启动 Express + Vue，绝不复用生产数据库。
 3. 在预览环境逐项验证员工登录、三餐签到、午餐报备、公开查看、管理员管理和清理功能。
 4. 完成验收后再安排正式服务器切换。
