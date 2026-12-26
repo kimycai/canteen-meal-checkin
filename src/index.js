@@ -64,7 +64,24 @@ const RESPONSIVE_STYLE = "@media(max-width:700px){\n"+
 "#employeeManageList .row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center}\n"+
 "#employeeManageList .row>div{min-width:0}#employeeManageList button{padding:9px 10px;font-size:13px}\n"+
 "}\n"+
-"@media(max-width:380px){.wrap{padding-left:9px;padding-right:9px}.card{padding:12px}.grid{grid-template-columns:1fr}#employeeManageList .row{grid-template-columns:minmax(0,1fr) auto}#employeeManageList .row button.danger{grid-column:2}}\n";
+"@media(max-width:380px){.wrap{padding-left:9px;padding-right:9px}.card{padding:12px}.grid{grid-template-columns:1fr}#employeeManageList .row{grid-template-columns:minmax(0,1fr) auto}#employeeManageList .row button.danger{grid-column:2}}\n"+
+"@media(max-width:700px){\n"+
+"#dashboard>.row{padding:4px 2px 8px;gap:8px}#dashboard>.row strong{font-size:17px}\n"+
+"#dashboard .card h2{line-height:1.4;overflow-wrap:anywhere}\n"+
+"#dashboard .card .row{align-items:end}#dashboard .card .row>div{flex:1 1 150px}\n"+
+"#dashboard .card .row>div:last-child{flex:0 1 125px}\n"+
+"#dashboard .card .row>div:last-child button{width:100%;margin:0}\n"+
+"#employeeManageList .row{grid-template-columns:minmax(0,1fr) auto auto;gap:6px!important}\n"+
+"#employeeManageList .row>div{flex:1!important;overflow-wrap:anywhere}\n"+
+"#employeeManageList .row button{width:auto;min-width:58px;margin:0;padding:9px 8px}\n"+
+"#dashboard input,#dashboard select{max-width:100%}\n"+
+"#dashboard #adminMsg{overflow-wrap:anywhere;line-height:1.6}\n"+
+"#monthlyDetailsView .row{align-items:center}#monthlyDetailsView .row h2{flex:1 1 180px}\n"+
+"#monthlyDetailsView .row button{flex:0 0 auto;margin:0}\n"+
+"#monthlyResult,#monthlyDetailsResult,#cMonthly,#cDetailBody{min-width:0}\n"+
+"#dashboard table td,#dashboard table th{vertical-align:top}\n"+
+"}\n"+
+"@media(max-width:380px){#employeeManageList .row{grid-template-columns:minmax(0,1fr) auto auto}#employeeManageList .row button{min-width:50px;font-size:12px;padding:8px 6px}#dashboard .card .row>div:last-child{flex-basis:100%}}\n";
 function page(title, html, script) {
   return new Response("<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"theme-color\" content=\"#176b55\"><title>"+title+"</title><style>"+STYLE+RESPONSIVE_STYLE+"</style></head><body><main class=\"wrap\">"+html+"</main><script>"+script+"</script></body></html>", { headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"} });
 }
