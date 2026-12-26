@@ -25,9 +25,9 @@ function sessionRequest(req) {
 
 export function createEmployeeRouter({ env }) {
   const router = express.Router();
-  router.use(express.json());
+  const parseJson = express.json();
 
-  router.post("/api/employee/login", async (req, res, next) => {
+  router.post("/api/employee/login", parseJson, async (req, res, next) => {
     try {
       const d = req.body;
       if (!d || typeof d.name !== "string" || typeof d.passcode !== "string") {
@@ -86,7 +86,7 @@ export function createEmployeeRouter({ env }) {
     }
   });
 
-  router.post("/api/checkin", async (req, res, next) => {
+  router.post("/api/checkin", parseJson, async (req, res, next) => {
     try {
       const session = await readSession(sessionRequest(req), env);
       if (!session || session.role !== "employee") return fail(res, "请先登录", 401);
@@ -115,7 +115,7 @@ export function createEmployeeRouter({ env }) {
     }
   });
 
-  router.post("/api/absence", async (req, res, next) => {
+  router.post("/api/absence", parseJson, async (req, res, next) => {
     try {
       const session = await readSession(sessionRequest(req), env);
       if (!session || session.role !== "employee") return fail(res, "请先登录", 401);
