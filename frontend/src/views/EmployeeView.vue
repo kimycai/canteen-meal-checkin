@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import { api } from "../api/client.js";
+import { businessDate, businessDateOffset } from "../utils/date.js";
 
 const name = ref("");
 const passcode = ref("");
@@ -18,9 +19,8 @@ const meals = [
 ];
 
 function localDate(offset = 0) {
-  const date = new Date();
-  date.setDate(date.getDate() + offset);
-  return date.toLocaleDateString("zh-CN");
+  const value = offset === 0 ? businessDate() : businessDateOffset(offset);
+  return value.replace(/^(\\d{4})-(\\d{2})-(\\d{2})$/, "$1年$2月$3日");
 }
 
 const todayText = computed(() => "日期：" + localDate());
