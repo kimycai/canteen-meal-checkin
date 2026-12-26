@@ -42,7 +42,7 @@ test("Express adapter forwards method, path, query, headers and JSON body", asyn
 
   assert.deepEqual(captured, {
     method: "POST",
-    pathname: "/api/checkin",
+    pathname: "/adapter-test",
     search: "?source=test",
     contentType: "application/json",
     body: { meal: "lunch" }
