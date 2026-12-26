@@ -1,6 +1,7 @@
 import express from "express";
 import { createEmployeeRouter } from "./routes/employee.js";
 import { createPublicRouter } from "./routes/public.js";
+import { createAdminRouter } from "./routes/admin.js";
 
 /**
  * Express HTTP adapter for the existing business handler.
@@ -23,6 +24,7 @@ export function createApp({ worker, env }) {
 
   app.use(createEmployeeRouter({ env }));
   app.use(createPublicRouter({ env }));
+  app.use(createAdminRouter({ env }));
 
   app.use(async (req, res) => {
     try {
