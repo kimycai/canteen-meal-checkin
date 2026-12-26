@@ -169,6 +169,77 @@ export function createEmployeeRouter({ env }) {
     }
   });
 
+  router.post("/api/absence/bulk", parseJson, async (req, res, next) => {
+    try {
+      const session = await readSession(sessionRequest(req), env);
+      if (!session || session.role !== "employee") return fail(res, "请先登录", 401);
+
+      const dates = req.body?.dates;
+      if (!Array.isArray(dates) || dates.length < 1 || dates.length > 366) {
+        return fail(res, "请选择1至366个报备日期");
+      }
+
+      const uniqueDates = new Set();
+      for (const date of dates) {
+        if (typeof date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+          return fail(res, "报备日期格式无效");
+        }
+        const parsed = new Date(date + "T00:00:00Z");
+        if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+          return fail(res, "报备日期无效：" + date);
+        }
+        if (uniqueDates.has(date)) return fail(res, "报备日期不能重复");
+        uniqueDates.add(date);
+      }
+
+      const today = todayInZone(env.APP_TIMEZONE || "Asia/Shanghai");
+      const earliest = shiftDate(today, 1);
+      if (dates.some(date => date < earliest)) {
+        return fail(res, "只能报备明天及以后的午餐");
+      }
+
+      const employee = await env.DB.prepare(
+        "SELECT name,active FROM employees WHERE id=?"
+      ).bind(session.id).first();
+      if (!employee || !employee.active) return fail(res, "员工账号不存在或已停用", 403);
+
+      const created = [];
+      const skipped = [];
+      const submittedAt = new Date().toISOString();
+
+      for (const date of dates) {
+        const attended = await env.DB.prepare(
+          "SELECT id FROM meal_attendance WHERE employee_id=? AND meal_date=? AND meal_type='lunch'"
+        ).bind(session.id, date).first();
+        if (attended) {
+          skipped.push({ date, reason: "已有午餐签到记录" });
+          continue;
+        }
+
+        const activeAbsence = await env.DB.prepare(
+          "SELECT id FROM meal_absences WHERE employee_id=? AND meal_date=? AND meal_type='lunch' AND status='active'"
+        ).bind(session.id, date).first();
+        if (activeAbsence) {
+          skipped.push({ date, reason: "已有有效报备" });
+          continue;
+        }
+
+        try {
+          await env.DB.prepare(
+            "INSERT INTO meal_absences(employee_id,meal_date,meal_type,submitted_at,status,source) VALUES(?,?,'lunch',?,'active','employee')"
+          ).bind(session.id, date, submittedAt).run();
+          created.push(date);
+        } catch {
+          skipped.push({ date, reason: "该日期已有有效报备" });
+        }
+      }
+
+      return res.json({ ok: true, meal: "lunch", created, skipped });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.post("/api/absence", parseJson, async (req, res, next) => {
     try {
       const session = await readSession(sessionRequest(req), env);
