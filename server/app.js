@@ -4,6 +4,7 @@ import { createPublicRouter } from "./routes/public.js";
 import { createAdminRouter } from "./routes/admin.js";
 import { createAdminEmployeesRouter } from "./routes/admin-employees.js";
 import { createAdminRecordsRouter } from "./routes/admin-records.js";
+import { createAdminMaintenanceRouter } from "./routes/admin-maintenance.js";
 
 /**
  * Express HTTP adapter for the existing business handler.
@@ -29,6 +30,7 @@ export function createApp({ worker, env }) {
   app.use(createAdminRouter({ env }));
   app.use(createAdminEmployeesRouter({ env }));
   app.use(createAdminRecordsRouter({ env }));
+  app.use(createAdminMaintenanceRouter({ env }));
 
   app.use(async (req, res) => {
     try {
