@@ -40,7 +40,7 @@ const detailDays = computed(() => {
       if (date > today) return "";
       const key = employeeId + "|" + date + "|" + meal;
       const record = attendance.get(key);
-      if (record) return record.source === "admin" ? "管理员补录" : "员工签到";
+      if (record) return record.source === "admin" ? "管理员补录" : record.source === "employee_makeup" ? "员工补签" : "员工签到";
       return absences.has(key) ? "未就餐报备" : "-";
     });
     return { date: String(day).padStart(2, "0") + "日", cells };
