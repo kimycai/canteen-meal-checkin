@@ -378,7 +378,7 @@ onMounted(async () => {
 
       <section class="admin-panel">
         <h3>月度就餐统计</h3>
-        <p class="muted">按员工统计指定月份的实际签到次数，包含员工签到和管理员补录。</p>
+        <p class="muted">按员工统计指定月份的实际签到次数，包含员工正常签到、员工补签和管理员补录。</p>
         <div class="query-row">
           <label for="admin-month">统计月份</label>
           <input id="admin-month" v-model="month" type="month" />
@@ -511,7 +511,7 @@ onMounted(async () => {
       </section>
 
       <section class="admin-panel">
-        <h3>补录历史记录</h3>
+        <h3>补录及补签历史记录</h3>
         <p class="muted">显示最近两个月管理员补录、员工补签及取消报备的操作记录。</p>
         <div class="operation-logs">
           <div v-for="(log, index) in logs" :key="log.created_at + index" class="log-row">
