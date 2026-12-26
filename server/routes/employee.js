@@ -123,7 +123,7 @@ export function createEmployeeRouter({ env }) {
       if (!data || !validMeal(data.meal)) return fail(res, "餐次无效");
 
       const date = data.date;
-      if (typeof date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+      if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
         return fail(res, "补签日期格式无效");
       }
       const parsed = new Date(date + "T00:00:00Z");
