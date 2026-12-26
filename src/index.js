@@ -127,14 +127,14 @@ export default {
     }
     if (request.method==="GET" && url.pathname==="/api/cooker/monthly-summary") {
       const month=url.searchParams.get("month")||today.slice(0,7);
-      if(!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month))return fail("月份格式无效，请使用YYYY-MM");
+      if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return fail("月份格式无效，请使用YYYY-MM");
       const [y,m]=month.split("-").map(Number),start=month+"-01",end=new Date(Date.UTC(y,m,1)).toISOString().slice(0,10);
       const result=await env.DB.prepare("SELECT e.id,e.name,SUM(CASE WHEN a.meal_type='breakfast' THEN 1 ELSE 0 END) AS breakfastCount,SUM(CASE WHEN a.meal_type='lunch' THEN 1 ELSE 0 END) AS lunchCount,SUM(CASE WHEN a.meal_type='dinner' THEN 1 ELSE 0 END) AS dinnerCount,COUNT(a.id) AS totalCount FROM employees e LEFT JOIN meal_attendance a ON a.employee_id=e.id AND a.meal_date>=? AND a.meal_date<? GROUP BY e.id,e.name ORDER BY e.name").bind(start,end).all();
       return json({ok:true,month,employees:result.results||[]});
     }
     if (request.method==="GET" && url.pathname==="/api/cooker/monthly-details") {
       const month=url.searchParams.get("month")||today.slice(0,7);
-      if(!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month))return fail("月份格式无效，请使用YYYY-MM");
+      if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return fail("月份格式无效，请使用YYYY-MM");
       const p=url.searchParams.get("employeeId"),id=p===null||p===""?null:Number(p);
       if(id!==null&&(!Number.isSafeInteger(id)||id<1))return fail("员工编号无效");
       const [y,m]=month.split("-").map(Number),start=month+"-01",end=new Date(Date.UTC(y,m,1)).toISOString().slice(0,10);
