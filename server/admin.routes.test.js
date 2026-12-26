@@ -237,3 +237,103 @@ test("admin employee management routes enforce admin access and preserve account
     close();
   }
 });
+
+
+test("admin manual attendance, lunch absence cancellation and operation logs enforce admin rules", async () => {
+  const { db, native, close } = await fixture();
+  const env = {
+    DB: db,
+    SESSION_SECRET: "test-session-secret",
+    SESSION_DAYS: "90",
+    ADMIN_SECRET: "test-admin-secret",
+    ADMIN_PASSWORD: "correct-admin-password",
+    APP_TIMEZONE: "Asia/Shanghai"
+  };
+  const worker = { async fetch() { return Response.json({ ok: false, error: "not found" }, { status: 404 }); } };
+  const app = createApp({ worker, env });
+  const adminToken = await createSession(env, { role: "admin" });
+  const adminCookie = cookie(adminToken, 3600).split(";")[0];
+  const employeeToken = await createSession(env, { role: "employee", id: 1, name: "甲员工" });
+  const employeeCookie = cookie(employeeToken, 3600).split(";")[0];
+
+  async function post(base, path, body, session = adminCookie) {
+    return fetch(base + path, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(session ? { cookie: session } : {}) },
+      body: JSON.stringify(body)
+    });
+  }
+
+  try {
+    await withServer(app, async base => {
+      const noAuth = await post(base, "/api/admin/attendance", {
+        employeeId: 1, date: "2026-06-02", meal: "breakfast"
+      }, null);
+      assert.equal(noAuth.status, 401);
+      const employeeDenied = await post(base, "/api/admin/absence", {
+        employeeId: 1, date: "2026-06-03", meal: "lunch"
+      }, employeeCookie);
+      assert.equal(employeeDenied.status, 401);
+      const logsDenied = await fetch(base + "/api/admin/operation-logs");
+      assert.equal(logsDenied.status, 401);
+
+      native.prepare("INSERT INTO meal_absences(employee_id,meal_date,meal_type,submitted_at,status,source) VALUES(?,?,?,?,?,?)")
+        .run(1, "2026-06-02", "breakfast", "2026-06-01T10:00:00.000Z", "active", "admin");
+      const attendance = await post(base, "/api/admin/attendance", {
+        employeeId: 1, date: "2026-06-02", meal: "breakfast"
+      });
+      assert.equal(attendance.status, 200);
+      const attendanceRow = native.prepare("SELECT source FROM meal_attendance WHERE employee_id=1 AND meal_date='2026-06-02' AND meal_type='breakfast'").get();
+      assert.equal(attendanceRow.source, "admin");
+      assert.equal(native.prepare("SELECT status FROM meal_absences WHERE employee_id=1 AND meal_date='2026-06-02'").get().status, "overridden");
+      const duplicateAttendance = await post(base, "/api/admin/attendance", {
+        employeeId: 1, date: "2026-06-02", meal: "breakfast"
+      });
+      assert.equal(duplicateAttendance.status, 409);
+
+      const invalidMeal = await post(base, "/api/admin/absence", {
+        employeeId: 2, date: "2026-06-03", meal: "dinner"
+      });
+      assert.equal(invalidMeal.status, 400);
+      const invalidDate = await post(base, "/api/admin/attendance", {
+        employeeId: 2, date: "2026-02-30", meal: "lunch"
+      });
+      assert.equal(invalidDate.status, 400);
+
+      native.prepare("INSERT INTO meal_attendance(employee_id,meal_date,meal_type,checked_at,source) VALUES(?,?,?,?,?)")
+        .run(2, "2026-06-04", "lunch", "2026-06-04T04:00:00.000Z", "employee");
+      const attendanceConflict = await post(base, "/api/admin/absence", {
+        employeeId: 2, date: "2026-06-04", meal: "lunch"
+      });
+      assert.equal(attendanceConflict.status, 400);
+
+      const absence = await post(base, "/api/admin/absence", {
+        employeeId: 2, date: "2026-06-03", meal: "lunch"
+      });
+      assert.equal(absence.status, 200);
+      const activeAbsences = await fetch(base + "/api/admin/absences?date=2026-06-03", { headers: { cookie: adminCookie } });
+      assert.equal(activeAbsences.status, 200);
+      const absenceData = await activeAbsences.json();
+      assert.equal(absenceData.absences.length, 1);
+      assert.equal(absenceData.absences[0].name, "乙员工");
+      const absenceId = absenceData.absences[0].id;
+
+      const cancelled = await post(base, "/api/admin/absence/cancel", { id: absenceId });
+      assert.equal(cancelled.status, 200);
+      assert.equal(native.prepare("SELECT status FROM meal_absences WHERE id=?").get(absenceId).status, "cancelled");
+      const cancelAgain = await post(base, "/api/admin/absence/cancel", { id: absenceId });
+      assert.equal(cancelAgain.status, 404);
+
+      const remaining = await fetch(base + "/api/admin/absences?date=2026-06-03", { headers: { cookie: adminCookie } });
+      assert.deepEqual((await remaining.json()).absences, []);
+
+      const logsResponse = await fetch(base + "/api/admin/operation-logs", { headers: { cookie: adminCookie } });
+      assert.equal(logsResponse.status, 200);
+      const logs = (await logsResponse.json()).logs;
+      assert.deepEqual(logs.map(item => item.action_type).sort(), ["补录签到", "补录午餐报备", "取消午餐报备"].sort());
+      assert.ok(logs.every(item => item.created_at && item.employee_name));
+    });
+  } finally {
+    close();
+  }
+});
