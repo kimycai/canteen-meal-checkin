@@ -7,7 +7,7 @@
     "start": "node server/server.js",
     "dev": "node --watch server/server.js",
     "db:init": "node server/init-db.js",
-    "check": "node --check server/server.js && node --check server/app.js && node --check server/db.js && node --check server/init-db.js && node --check src/index.js",
+    "check": "node --check server/server.js && node --check server/app.js && node --check server/routes/employee.js && node --check server/db.js && node --check server/init-db.js && node --check src/index.js",
     "dev:frontend": "npm --prefix frontend run dev",
     "build:frontend": "npm --prefix frontend run build",
     "test": "node --test"
