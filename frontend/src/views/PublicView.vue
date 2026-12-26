@@ -1,9 +1,10 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import { api } from "../api/client.js";
+import { businessDate, businessMonth } from "../utils/date.js";
 
 const overview = ref(null);
-const month = ref(new Date().toLocaleDateString("en-CA").slice(0, 7));
+const month = ref(businessMonth());
 const monthlyEmployees = ref([]);
 const selectedEmployee = ref(null);
 const detailData = ref(null);
@@ -23,7 +24,7 @@ const detailDays = computed(() => {
   if (!detailData.value || !selectedEmployee.value) return [];
   const [year, monthNumber] = month.value.split("-").map(Number);
   const dayCount = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-  const today = new Date().toLocaleDateString("en-CA");
+  const today = overview.value?.today || businessDate();
   const employeeId = selectedEmployee.value.id;
   const attendance = new Map(detailData.value.attendance.map(item => [
     item.employee_id + "|" + item.meal_date + "|" + item.meal_type, item
