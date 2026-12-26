@@ -21,13 +21,14 @@ async function withEmployeeApi(run) {
   const base = `http://127.0.0.1:${server.address().port}`;
 
   async function request(path, body, employeeId = 1) {
-    const token = await createSession(env, { role: "employee", id: employeeId, name: employeeId === 1 ? "员工甲" : "员工乙" });
+    const headers = { "content-type": "application/json" };
+    if (employeeId !== null) {
+      const token = await createSession(env, { role: "employee", id: employeeId, name: employeeId === 1 ? "员工甲" : "员工乙" });
+      headers.cookie = cookie(token, 86400);
+    }
     return fetch(base + path, {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        cookie: cookie(token, 86400)
-      },
+      headers,
       body: JSON.stringify(body)
     });
   }
@@ -83,7 +84,12 @@ test("employee makeup check-in validates ownership, date range and duplicate rec
 
 test("employee makeup check-in requires an employee session and an active employee", async () => {
   await withEmployeeApi(async ({ DB, request }) => {
-    const unauthorized = await fetch("http://127.0.0.1:" + "0" + "/api/employee/makeup");
-    assert.equal(unauthorized.status, 0).catch?.(() => {});
+    const yesterday = shiftDate(todayInZone("Asia/Shanghai"), -1);
+    const unauthorized = await request("/api/employee/makeup", { date: yesterday, meal: "lunch" }, null);
+    assert.equal(unauthorized.status, 401);
+
+    await DB.prepare("UPDATE employees SET active=0 WHERE id=1").run();
+    const inactive = await request("/api/employee/makeup", { date: yesterday, meal: "lunch" }, 1);
+    assert.equal(inactive.status, 403);
   });
 });
