@@ -212,33 +212,46 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.employee-page { max-width: 680px; margin: 0 auto; }
-.employee-heading { margin-bottom: 18px; }
-.employee-heading h2 { margin: 0 0 6px; font-size: 24px; }
+
+.employee-page { max-width: 760px; margin: 0 auto; }
+.employee-heading { margin: 0 0 20px; }
+.employee-heading h2 { margin: 0 0 6px; color: #183d30; font-size: 25px; letter-spacing: .2px; }
 .employee-heading p, .employee-panel p { margin: 6px 0; }
-.employee-panel { padding: 22px; background: #fff; border: 1px solid #e1e9e4; border-radius: 14px; }
-.employee-panel h3 { margin: 8px 0 14px; font-size: 18px; }
-.employee-panel form { display: grid; gap: 9px; }
-.makeup-form { max-width: 420px; margin-bottom: 20px; }
-.makeup-form select { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #cbd8d0; border-radius: 9px; background: #fff; }
-.employee-panel label { margin-top: 6px; color: #42534a; font-size: 14px; }
-.employee-panel input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #cbd8d0; border-radius: 9px; }
-.employee-panel button { min-height: 44px; padding: 10px 16px; border: 0; border-radius: 9px; background: #176b55; color: #fff; font-weight: 600; cursor: pointer; }
-.employee-panel button:disabled { opacity: .55; cursor: not-allowed; }
-.employee-panel button.secondary { background: #e8f1ec; color: #176b55; }
+.employee-panel {
+  padding: 26px; background: #fff; border: 1px solid #e3eae5; border-radius: 16px;
+  box-shadow: 0 8px 26px #173d2b08;
+}
+.employee-panel h3 { margin: 22px 0 13px; padding-bottom: 10px; border-bottom: 1px solid #edf1ee; color: #243a30; font-size: 17px; }
+.employee-panel h3:first-child { margin-top: 0; }
+.employee-panel form { display: grid; gap: 10px; }
+.makeup-form { max-width: 460px; margin-bottom: 22px; }
+.makeup-form select, .employee-panel input {
+  width: 100%; min-height: 46px; padding: 11px 13px; border: 1px solid #d5dfd8;
+  border-radius: 9px; background: #fff; color: #263a30;
+}
+.employee-panel label { margin-top: 5px; color: #52645a; font-size: 13px; font-weight: 650; }
+.employee-panel button {
+  min-height: 44px; padding: 10px 16px; border: 1px solid #176b55; border-radius: 9px;
+  background: #176b55; color: #fff; font-weight: 650; cursor: pointer;
+}
+.employee-panel button:hover:not(:disabled) { background: #125640; box-shadow: 0 4px 12px #176b5524; }
+.employee-panel button:disabled { opacity: .48; cursor: not-allowed; }
+.employee-panel button.secondary { border-color: #d7e7dd; background: #edf5f0; color: #176b55; }
 .employee-panel .small { margin-top: 12px; font-size: 13px; }
-.employee-links { display: flex; justify-content: center; gap: 28px; margin-top: 20px; }
-.employee-links a { color: #176b55; text-decoration: none; font-size: 14px; font-weight: 600; }
-.employee-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
-.employee-welcome { overflow-wrap: anywhere; font-size: 19px; }
-.meal-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.meal-actions button { min-width: 0; }
+.employee-links { display: flex; justify-content: flex-start; gap: 24px; margin-top: 20px; }
+.employee-links a { color: #176b55; text-decoration: none; font-size: 14px; font-weight: 650; }
+.employee-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid #edf1ee; }
+.employee-welcome { overflow-wrap: anywhere; color: #183d30; font-size: 20px; }
+.meal-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.meal-actions button { min-width: 0; min-height: 58px; font-size: 16px; }
+.meal-actions button:disabled { border-color: #dce8e0; background: #edf4ef; color: #668174; opacity: 1; }
 .absence-action { width: 100%; }
-.feedback { margin-top: 14px; padding: 12px 14px; border-radius: 9px; background: #edf5ef; white-space: pre-wrap; }
-.feedback.error { background: #fff0ee; color: #8d2d26; }
+.feedback { margin-top: 16px; padding: 13px 15px; border: 1px solid #d7e9dd; border-radius: 10px; background: #f0f7f2; color: #285d43; white-space: pre-wrap; line-height: 1.6; }
+.feedback.error { border-color: #f0d7d4; background: #fff4f2; color: #8d2d26; }
 @media (max-width: 560px) {
-  .employee-panel { padding: 17px 14px; }
-  .meal-actions { grid-template-columns: 1fr; }
+  .employee-panel { padding: 19px 16px; border-radius: 13px; }
+  .meal-actions { grid-template-columns: 1fr; gap: 9px; }
+  .meal-actions button { min-height: 50px; }
   .employee-toolbar { align-items: flex-start; }
   .employee-toolbar button { flex: 0 0 auto; }
 }
