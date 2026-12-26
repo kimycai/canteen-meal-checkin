@@ -1,9 +1,10 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { defineComponent, h } from "vue";
+import EmployeeView from "../views/EmployeeView.vue";
 
 function placeholderPage(title, description) {
   return defineComponent({
-    name: title.replace(/\\s+/g, "") + "Placeholder",
+    name: title.replace(/\s+/g, "") + "Placeholder",
     setup() {
       return () => h("section", { class: "page-panel" }, [
         h("p", { class: "eyebrow" }, "系统改造中"),
@@ -18,10 +19,7 @@ function placeholderPage(title, description) {
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    {
-      path: "/",
-      component: placeholderPage("员工签到", "员工登录、三餐签到和次日午餐不就餐报备。")
-    },
+    { path: "/", component: EmployeeView },
     {
       path: "/admin",
       component: placeholderPage("管理员后台", "员工管理、签到补录、统计和历史记录管理。")
@@ -30,10 +28,7 @@ const router = createRouter({
       path: "/view",
       component: placeholderPage("食堂公开查看", "今天签到、明日备餐和月度就餐统计。")
     },
-    {
-      path: "/:pathMatch(.*)*",
-      redirect: "/"
-    }
+    { path: "/:pathMatch(.*)*", redirect: "/" }
   ]
 });
 
