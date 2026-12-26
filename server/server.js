@@ -1,12 +1,17 @@
 import { createServer } from "node:http";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import worker from "../src/index.js";
 import { createDatabase } from "./db.js";
 
 const HOST = process.env.HOST || "127.0.0.1";
 const PORT = Number(process.env.PORT || 3000);
+const DB_PATH = resolve(process.env.DB_PATH || "./data/canteen.db");
+
+mkdirSync(dirname(DB_PATH), { recursive: true });
 
 const env = {
-  DB: createDatabase("./data/canteen.db"),
+  DB: createDatabase(DB_PATH),
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || "",
   ADMIN_SECRET: process.env.ADMIN_SECRET || "",
   SESSION_SECRET: process.env.SESSION_SECRET || "",
@@ -58,6 +63,7 @@ const server = createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`食堂签到系统已启动：http://${HOST}:${PORT}`);
+  console.log(`SQLite 数据库：${DB_PATH}`);
 });
 
 function shutdown() {
