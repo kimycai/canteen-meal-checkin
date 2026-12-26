@@ -380,7 +380,7 @@ onMounted(async () => {
         <a href="#employees">员工管理</a><a href="#records">补录管理</a><a href="#logs">操作日志</a><a href="#maintenance">数据维护</a>
       </nav>
 
-      <section class="admin-panel">
+      <section id="monthly" class="admin-panel">
         <h3>月度就餐统计</h3>
         <p class="muted">按员工统计指定月份的实际签到次数，包含员工正常签到、员工补签和管理员补录。</p>
         <div class="query-row">
@@ -426,7 +426,7 @@ onMounted(async () => {
         </template>
       </section>
 
-      <section class="admin-panel">
+      <section id="today" class="admin-panel">
         <h3>今日签到统计 <span class="muted">{{ overview?.today }}</span></h3>
         <p class="muted">按餐次查看今天实际完成签到的员工。</p>
         <div class="table-scroll">
@@ -443,7 +443,7 @@ onMounted(async () => {
         </div>
       </section>
 
-      <section class="admin-panel">
+      <section id="prep" class="admin-panel">
         <h3>明日午餐备餐统计 <span class="muted">{{ overview?.tomorrow }}</span></h3>
         <p class="muted">预计备餐 = 在职员工 - 午餐有效不就餐报备人数。</p>
         <div class="table-scroll">
@@ -461,7 +461,7 @@ onMounted(async () => {
         <p class="muted">不就餐报备名单：{{ attendanceNames(overview?.meals?.lunch?.absences) }}</p>
       </section>
 
-      <section class="admin-panel">
+      <section id="employees" class="admin-panel">
         <h3>新增员工</h3>
         <form @submit.prevent="addEmployee">
           <label for="new-employee-name">员工姓名</label>
@@ -488,7 +488,7 @@ onMounted(async () => {
         </div>
       </section>
 
-      <section class="admin-panel">
+      <section id="records" class="admin-panel">
         <h3>管理员补录</h3>
         <p class="muted">选择日期和餐次，为员工补录实际签到；不就餐报备仅限午餐。</p>
         <div class="form-grid">
@@ -514,7 +514,7 @@ onMounted(async () => {
         </div>
       </section>
 
-      <section class="admin-panel">
+      <section id="logs" class="admin-panel">
         <h3>补录及补签历史记录</h3>
         <p class="muted">显示最近两个月管理员补录、员工补签及取消报备的操作记录。</p>
         <div class="operation-logs">
@@ -526,7 +526,7 @@ onMounted(async () => {
         </div>
       </section>
 
-      <section class="admin-panel">
+      <section id="maintenance" class="admin-panel">
         <h3>历史数据清理</h3>
         <p class="muted">保留当月和上个月的数据，清理上上个月及更早的签到、午餐报备和管理员操作记录。</p>
         <p>清理截止日期：<strong>{{ cleanupPreview?.cutoffDate || "尚未查询" }}</strong>（该日期之前）</p>
