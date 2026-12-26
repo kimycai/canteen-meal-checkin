@@ -11,6 +11,10 @@ const absenceMeals = ref([]);
 const busy = ref(false);
 const message = ref("");
 const isError = ref(false);
+const makeupDate = ref(businessDateOffset(-1));
+const makeupMeal = ref("breakfast");
+const makeupMinDate = businessDateOffset(-7);
+const makeupMaxDate = businessDateOffset(-1);
 
 const meals = [
   { id: "breakfast", label: "🌅 早餐" },
@@ -63,6 +67,26 @@ async function checkin(meal) {
     await refreshAttendance();
     const label = meals.find(item => item.id === meal)?.label || "餐次";
     notify(label + "签到成功！");
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function submitMakeup() {
+  if (busy.value) return;
+  if (makeupDate.value < makeupMinDate || makeupDate.value > makeupMaxDate) {
+    notify("只能补签最近7天内（不含今天）的就餐记录", true);
+    return;
+  }
+  busy.value = true;
+  try {
+    await api("/api/employee/makeup", {
+      method: "POST",
+      body: { date: makeupDate.value, meal: makeupMeal.value }
+    });
+    notify(makeupDate.value + " " + (meals.find(item => item.id === makeupMeal.value)?.label || "餐次") + "补签成功，已计入就餐统计。");
   } catch (error) {
     notify(error.message, true);
   } finally {
@@ -159,6 +183,18 @@ onMounted(async () => {
         </button>
       </div>
 
+      <h3>补签历史就餐</h3>
+      <p class="muted">仅可补签最近7天内（不含今天）漏签的记录，提交后立即生效。</p>
+      <form class="makeup-form" @submit.prevent="submitMakeup">
+        <label for="makeup-date">漏签日期</label>
+        <input id="makeup-date" v-model="makeupDate" type="date" :min="makeupMinDate" :max="makeupMaxDate" required />
+        <label for="makeup-meal">漏签餐次</label>
+        <select id="makeup-meal" v-model="makeupMeal" required>
+          <option v-for="meal in meals" :key="meal.id" :value="meal.id">{{ meal.label }}</option>
+        </select>
+        <button type="submit" :disabled="busy">确认补签</button>
+      </form>
+
       <h3>明日午餐不就餐报备</h3>
       <p class="muted">{{ tomorrowText }}</p>
       <button
@@ -183,6 +219,8 @@ onMounted(async () => {
 .employee-panel { padding: 22px; background: #fff; border: 1px solid #e1e9e4; border-radius: 14px; }
 .employee-panel h3 { margin: 8px 0 14px; font-size: 18px; }
 .employee-panel form { display: grid; gap: 9px; }
+.makeup-form { max-width: 420px; margin-bottom: 20px; }
+.makeup-form select { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #cbd8d0; border-radius: 9px; background: #fff; }
 .employee-panel label { margin-top: 6px; color: #42534a; font-size: 14px; }
 .employee-panel input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #cbd8d0; border-radius: 9px; }
 .employee-panel button { min-height: 44px; padding: 10px 16px; border: 0; border-radius: 9px; background: #176b55; color: #fff; font-weight: 600; cursor: pointer; }
