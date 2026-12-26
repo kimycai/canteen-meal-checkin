@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import { api } from "../api/client.js";
+import { businessDate, businessMonth } from "../utils/date.js";
 
 const authenticated = ref(false);
 const password = ref("");
@@ -14,10 +15,10 @@ const logs = ref([]);
 const manualAbsences = ref([]);
 const newName = ref("");
 const newPasscode = ref("");
-const manualDate = ref(new Date().toLocaleDateString("en-CA"));
+const manualDate = ref(businessDate());
 const manualMeal = ref("breakfast");
 const targetEmployeeId = ref("");
-const month = ref(new Date().toLocaleDateString("en-CA").slice(0, 7));
+const month = ref(businessMonth());
 const monthlyEmployees = ref([]);
 const selectedEmployee = ref(null);
 const detailData = ref(null);
@@ -34,7 +35,7 @@ const detailDays = computed(() => {
   if (!detailData.value || !selectedEmployee.value) return [];
   const [year, monthNumber] = month.value.split("-").map(Number);
   const dayCount = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-  const today = new Date().toLocaleDateString("en-CA");
+  const today = overview.value?.today || businessDate();
   const employeeId = selectedEmployee.value.id;
   const attendance = new Map(detailData.value.attendance.map(item => [
     item.employee_id + "|" + item.meal_date + "|" + item.meal_type, item
@@ -346,8 +347,9 @@ onMounted(async () => {
     await api("/api/admin/overview");
     authenticated.value = true;
     await refreshDashboard();
-  } catch {
+  } catch (error) {
     authenticated.value = false;
+    if (!/请先以管理员身份登录/.test(error.message)) notify(error.message, true);
   }
 });
 </script>
@@ -416,7 +418,7 @@ onMounted(async () => {
               </tbody>
             </table>
           </div>
-          <p v-if="selectedEmployee.active === 0" class="muted small">该员工目前已停用；此处仍保留其历史就餐记录。</p>
+          <p v-if="detailData?.employees?.[0]?.active === 0" class="muted small">该员工目前已停用；此处仍保留其历史就餐记录。</p>
         </template>
       </section>
 
@@ -514,7 +516,7 @@ onMounted(async () => {
         <div class="operation-logs">
           <div v-for="(log, index) in logs" :key="log.created_at + index" class="log-row">
             <strong>{{ log.action_type }} · {{ log.employee_name }}</strong>
-            <span class="muted small">{{ log.record_date }} · {{ mealLabel(log.meal_type) }} · 操作时间 {{ new Date(log.created_at).toLocaleString("zh-CN") }}</span>
+            <span class="muted small">{{ log.record_date }} · {{ mealLabel(log.meal_type) }} · 操作时间 {{ new Date(log.created_at).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" }) }}</span>
           </div>
           <p v-if="!logs.length" class="muted">暂无补录历史</p>
         </div>
