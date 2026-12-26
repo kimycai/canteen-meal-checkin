@@ -26,3 +26,6 @@ npm-debug.log*
 # Python 缓存
 __pycache__/
 *.py[cod]
+
+# Vue / Vite build output
+frontend/dist/
