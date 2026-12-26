@@ -154,3 +154,86 @@ test("admin login reports missing server-side credentials", async () => {
     close();
   }
 });
+
+
+test("admin employee management routes enforce admin access and preserve account rules", async () => {
+  const { db, native, close } = await fixture();
+  const env = {
+    DB: db,
+    SESSION_SECRET: "test-session-secret",
+    SESSION_DAYS: "90",
+    ADMIN_SECRET: "test-admin-secret",
+    ADMIN_PASSWORD: "correct-admin-password",
+    APP_TIMEZONE: "Asia/Shanghai"
+  };
+  const worker = { async fetch() { return Response.json({ ok: false, error: "not found" }, { status: 404 }); } };
+  const app = createApp({ worker, env });
+  const adminToken = await createSession(env, { role: "admin" });
+  const adminCookie = cookie(adminToken, 3600).split(";")[0];
+  const employeeToken = await createSession(env, { role: "employee", id: 1, name: "甲员工" });
+  const employeeCookie = cookie(employeeToken, 3600).split(";")[0];
+
+  async function post(base, path, body, session = adminCookie) {
+    return fetch(base + path, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(session ? { cookie: session } : {}) },
+      body: JSON.stringify(body)
+    });
+  }
+
+  try {
+    await withServer(app, async base => {
+      const denied = await fetch(base + "/api/admin/employees/manage");
+      assert.equal(denied.status, 401);
+      const employeeDenied = await fetch(base + "/api/admin/employees/manage", { headers: { cookie: employeeCookie } });
+      assert.equal(employeeDenied.status, 401);
+      const deniedCreate = await post(base, "/api/admin/employees", { name: "无权限员工", passcode: "1234" }, employeeCookie);
+      assert.equal(deniedCreate.status, 401);
+
+      const managed = await fetch(base + "/api/admin/employees/manage", { headers: { cookie: adminCookie } });
+      assert.equal(managed.status, 200);
+      const allEmployees = await managed.json();
+      assert.deepEqual(allEmployees.employees.map(item => item.name), ["甲员工", "乙员工", "停用员工"]);
+
+      const active = await fetch(base + "/api/admin/employees/list", { headers: { cookie: adminCookie } });
+      assert.deepEqual((await active.json()).employees.map(item => item.name), ["乙员工", "甲员工"].sort());
+
+      const invalid = await post(base, "/api/admin/employees", { name: "新员工", passcode: "123" });
+      assert.equal(invalid.status, 400);
+      const created = await post(base, "/api/admin/employees", { name: "新员工", passcode: "1234" });
+      assert.equal(created.status, 200);
+      const createdData = await created.json();
+      assert.ok(Number.isInteger(createdData.id));
+      const stored = native.prepare("SELECT name,passcode_salt,passcode_hash FROM employees WHERE id=?").get(createdData.id);
+      assert.equal(stored.name, "新员工");
+      assert.ok(stored.passcode_salt);
+      assert.ok(stored.passcode_hash);
+      assert.notEqual(stored.passcode_hash, "1234");
+
+      const duplicate = await post(base, "/api/admin/employees", { name: "新员工", passcode: "5678" });
+      assert.equal(duplicate.status, 409);
+
+      const stopped = await post(base, "/api/admin/employees/status", { employeeId: 1, active: 0 });
+      assert.equal(stopped.status, 200);
+      assert.equal((await stopped.json()).active, 0);
+      const restored = await post(base, "/api/admin/employees/status", { employeeId: 3, active: 1 });
+      assert.equal(restored.status, 200);
+      const invalidStatus = await post(base, "/api/admin/employees/status", { employeeId: 1, active: true });
+      assert.equal(invalidStatus.status, 400);
+      const missingStatus = await post(base, "/api/admin/employees/status", { employeeId: 999, active: 1 });
+      assert.equal(missingStatus.status, 404);
+
+      native.prepare("INSERT INTO meal_attendance(employee_id,meal_date,meal_type,checked_at,source) VALUES(?,?,?,?,?)")
+        .run(1, "2026-06-01", "breakfast", "2026-06-01T01:00:00.000Z", "employee");
+      const historyBlocked = await post(base, "/api/admin/employees/delete", { employeeId: 1 });
+      assert.equal(historyBlocked.status, 409);
+      const noHistoryDelete = await post(base, "/api/admin/employees/delete", { employeeId: createdData.id });
+      assert.equal(noHistoryDelete.status, 200);
+      assert.equal(native.prepare("SELECT id FROM employees WHERE id=?").get(createdData.id), undefined);
+      const missingDelete = await post(base, "/api/admin/employees/delete", { employeeId: 999 });
+      assert.equal(missingDelete.status, 404);
+    });
+  } finally {
+    close();
+  }
+});
