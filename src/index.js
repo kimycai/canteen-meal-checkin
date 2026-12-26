@@ -41,6 +41,11 @@ export async function readSession(request, env) {
 export function cookie(token, age) { return "meal_session="+token+"; Path=/; HttpOnly; SameSite=Lax; Max-Age="+age; }
 async function bodyJson(req) { try { return await req.json(); } catch { return null; } }
 async function role(req, env, name) { const s = await readSession(req, env); return s && s.role === name ? s : null; }
+export async function verifyAdminPassword(env, password) {
+  if (!env.ADMIN_PASSWORD || !env.ADMIN_SECRET || !env.SESSION_SECRET) return false;
+  if (typeof password !== "string") return false;
+  return safeEqual(await hmac(env.ADMIN_SECRET, env.ADMIN_PASSWORD), await hmac(env.ADMIN_SECRET, password));
+}
 export async function hashPasscode(passcode, salt) {
   const key = await crypto.subtle.importKey("raw", encoder.encode(passcode), "PBKDF2", false, ["deriveBits"]);
   return b64url(await crypto.subtle.deriveBits({ name:"PBKDF2", salt:fromB64url(salt), iterations:100000, hash:"SHA-256" }, key, 256));
