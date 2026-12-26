@@ -125,6 +125,21 @@ RESPONSIVE_STYLE += "@media(max-width:700px){\n"+
 "#employeeManageList>.row{grid-template-columns:minmax(0,1fr) auto auto!important;gap:5px!important}\n"+
 "#employeeManageList button{padding:8px 7px!important;font-size:12px!important}\n"+
 "}\n";
+RESPONSIVE_STYLE += "@media(max-width:700px){\n"+
+"#dashboard .card:has(#todayBreakfastCount) table,#dashboard .card:has(#activeCount) table,body:has(#cToday) .card table{display:block;width:100%;overflow:visible;white-space:normal;border:0}\n"+
+"#dashboard .card:has(#todayBreakfastCount) tbody,#dashboard .card:has(#activeCount) tbody,body:has(#cToday) .card:first-of-type tbody{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}\n"+
+"#dashboard .card:has(#todayBreakfastCount) tr,#dashboard .card:has(#activeCount) tr,body:has(#cToday) .card:first-of-type tr{display:flex;flex-direction:column;min-width:0;background:#f7faf8;border:1px solid #e3ebe5;border-radius:12px;padding:10px 8px}\n"+
+"#dashboard .card:has(#todayBreakfastCount) td,#dashboard .card:has(#activeCount) td,body:has(#cToday) .card:first-of-type td{display:block;border:0;padding:4px 1px;white-space:normal;overflow-wrap:anywhere}\n"+
+"#dashboard .card:has(#todayBreakfastCount) td:first-child,body:has(#cToday) .card:first-of-type td:first-child{font-weight:700;color:#176b55;font-size:15px}\n"+
+"#dashboard .card:has(#todayBreakfastCount) td:nth-child(2),#dashboard .card:has(#activeCount) td:nth-child(-n+3),body:has(#cToday) .card:first-of-type td:nth-child(2){font-size:23px;font-weight:700;color:#176b55}\n"+
+"#dashboard .card:has(#todayBreakfastCount) td:last-child,body:has(#cToday) .card:first-of-type td:last-child{font-size:12px;color:#66736d;line-height:1.5}\n"+
+"#dashboard .card:has(#activeCount) tbody{grid-template-columns:repeat(3,minmax(0,1fr))}\n"+
+"#dashboard .card:has(#activeCount) td{font-size:20px;font-weight:700;color:#176b55}\n"+
+"#dashboard .card:has(#activeCount) td:last-child{grid-column:1/-1;font-size:13px;font-weight:400;color:#42534a}\n"+
+"body:has(#cToday) .card:nth-of-type(2) .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}\n"+
+"body:has(#cToday) .card:nth-of-type(2) .grid>div{background:#f7faf8;border:1px solid #e3ebe5;border-radius:12px;padding:12px 8px;text-align:center;min-width:0}\n"+
+"body:has(#cToday) .card:nth-of-type(2) .grid strong{display:block;font-size:24px;color:#176b55;margin-top:5px}\n"+
+"}\n";
 function page(title, html, script) {
   return new Response("<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"theme-color\" content=\"#176b55\"><title>"+title+"</title><style>"+STYLE+RESPONSIVE_STYLE+"</style></head><body><main class=\"wrap\">"+html+"</main><script>"+script+"</script></body></html>", { headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"} });
 }
