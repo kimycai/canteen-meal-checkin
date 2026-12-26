@@ -31,7 +31,7 @@ test("Express adapter forwards method, path, query, headers and JSON body", asyn
   const app = createApp({ worker, env: { DB: {} } });
 
   await withServer(app, async base => {
-    const response = await fetch(base + "/api/checkin?source=test", {
+    const response = await fetch(base + "/adapter-test?source=test", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ meal: "lunch" })
