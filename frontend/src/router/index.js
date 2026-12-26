@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { defineComponent, h } from "vue";
 import EmployeeView from "../views/EmployeeView.vue";
+import PublicView from "../views/PublicView.vue";
 
 function placeholderPage(title, description) {
   return defineComponent({
@@ -20,13 +21,10 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: "/", component: EmployeeView },
+    { path: "/view", component: PublicView },
     {
       path: "/admin",
       component: placeholderPage("管理员后台", "员工管理、签到补录、统计和历史记录管理。")
-    },
-    {
-      path: "/view",
-      component: placeholderPage("食堂公开查看", "今天签到、明日备餐和月度就餐统计。")
     },
     { path: "/:pathMatch(.*)*", redirect: "/" }
   ]
