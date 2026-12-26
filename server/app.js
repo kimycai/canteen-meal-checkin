@@ -1,4 +1,5 @@
 import express from "express";
+import { resolve } from "node:path";
 import { createEmployeeRouter } from "./routes/employee.js";
 import { createPublicRouter } from "./routes/public.js";
 import { createAdminRouter } from "./routes/admin.js";
@@ -31,6 +32,15 @@ export function createApp({ worker, env }) {
   app.use(createAdminEmployeesRouter({ env }));
   app.use(createAdminRecordsRouter({ env }));
   app.use(createAdminMaintenanceRouter({ env }));
+
+  // Serve the built Vue frontend in the Node.js deployment.
+  const frontendDist = resolve(process.cwd(), "frontend/dist");
+  app.use(express.static(frontendDist));
+  app.get(["/view", "/admin"], (req, res, next) => {
+    res.sendFile(resolve(frontendDist, "index.html"), (error) => {
+      if (error) next(error);
+    });
+  });
 
   app.use(async (req, res) => {
     try {
