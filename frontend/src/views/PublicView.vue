@@ -81,6 +81,14 @@ async function showDetails(employee) {
   }
 }
 
+async function queryMonthly() {
+  try {
+    await loadMonthly();
+  } catch (error) {
+    errorMessage.value = error.message;
+  }
+}
+
 function backToSummary() {
   selectedEmployee.value = null;
   detailData.value = null;
@@ -138,7 +146,7 @@ onMounted(async () => {
         <div class="month-query">
           <label for="public-month">统计月份</label>
           <input id="public-month" v-model="month" type="month" />
-          <button type="button" @click="loadMonthly" :disabled="loading">查询统计</button>
+          <button type="button" @click="queryMonthly" :disabled="loading">查询统计</button>
         </div>
       </div>
 
@@ -178,7 +186,7 @@ onMounted(async () => {
             </tbody>
           </table>
         </div>
-        <p v-if="selectedEmployee.active === 0" class="muted small">该员工已停用，历史记录仍保留。</p>
+        <p v-if="detailData?.employees?.[0]?.active === 0" class="muted small">该员工已停用，历史记录仍保留。</p>
       </template>
     </section>
   </section>
