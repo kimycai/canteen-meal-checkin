@@ -115,6 +115,60 @@ export function createEmployeeRouter({ env }) {
     }
   });
 
+  router.post("/api/employee/makeup", parseJson, async (req, res, next) => {
+    try {
+      const session = await readSession(sessionRequest(req), env);
+      if (!session || session.role !== "employee") return fail(res, "请先登录", 401);
+      const data = req.body;
+      if (!data || !validMeal(data.meal)) return fail(res, "餐次无效");
+
+      const date = data.date;
+      if (typeof date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+        return fail(res, "补签日期格式无效");
+      }
+      const parsed = new Date(date + "T00:00:00Z");
+      if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+        return fail(res, "补签日期无效");
+      }
+
+      const today = todayInZone(env.APP_TIMEZONE || "Asia/Shanghai");
+      const earliest = shiftDate(today, -7);
+      const latest = shiftDate(today, -1);
+      if (date < earliest || date > latest) {
+        return fail(res, "只能补签最近7天内（不含今天）的就餐记录");
+      }
+
+      const employee = await env.DB.prepare(
+        "SELECT name,active FROM employees WHERE id=?"
+      ).bind(session.id).first();
+      if (!employee || !employee.active) return fail(res, "员工账号不存在或已停用", 403);
+
+      const createdAt = new Date().toISOString();
+      await env.DB.prepare(
+        "CREATE TABLE IF NOT EXISTS admin_operation_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, action_type TEXT NOT NULL, employee_id INTEGER, employee_name TEXT NOT NULL, record_date TEXT NOT NULL, meal_type TEXT NOT NULL, created_at TEXT NOT NULL)"
+      ).run();
+
+      try {
+        await env.DB.batch([
+          env.DB.prepare(
+            "UPDATE meal_absences SET status='overridden' WHERE employee_id=? AND meal_date=? AND meal_type=? AND status='active'"
+          ).bind(session.id, date, data.meal),
+          env.DB.prepare(
+            "INSERT INTO meal_attendance(employee_id,meal_date,meal_type,checked_at,source) VALUES(?,?,?,?,'employee_makeup')"
+          ).bind(session.id, date, data.meal, createdAt),
+          env.DB.prepare(
+            "INSERT INTO admin_operation_logs(action_type,employee_id,employee_name,record_date,meal_type,created_at) VALUES('员工补签',?,?,?,?,?)"
+          ).bind(session.id, employee.name, date, data.meal, createdAt)
+        ]);
+      } catch {
+        return fail(res, "补签失败，该日期该餐次可能已经有签到记录", 409);
+      }
+      return res.json({ ok: true, date, meal: data.meal });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.post("/api/absence", parseJson, async (req, res, next) => {
     try {
       const session = await readSession(sessionRequest(req), env);
