@@ -194,34 +194,38 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.public-view { max-width: 900px; margin: 0 auto; }
-.view-heading { margin-bottom: 18px; }
-.view-heading h2 { margin: 0 0 6px; font-size: 24px; }
+
+.public-view { max-width: 1040px; margin: 0 auto; }
+.view-heading { margin-bottom: 20px; }
+.view-heading h2 { margin: 0 0 6px; color: #183d30; font-size: 25px; }
 .view-heading p { margin: 0; }
-.view-section { margin: 16px 0; padding: 18px 0; border-top: 1px solid #dfe7e1; }
-.view-section h3 { margin: 0 0 14px; font-size: 18px; }
-.view-section h4 { margin: 16px 0 8px; }
+.view-section { margin: 16px 0; padding: 21px 23px; border: 1px solid #e3eae5; border-radius: 14px; background: #fff; box-shadow: 0 6px 20px #173d2b06; }
+.view-section h3 { margin: 0 0 15px; color: #263b31; font-size: 17px; }
+.view-section h4 { margin: 18px 0 8px; color: #354b40; font-size: 14px; }
 .table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th, td { padding: 10px 9px; border-bottom: 1px solid #e4ebe6; text-align: left; vertical-align: top; }
-th { color: #617068; font-weight: 600; white-space: nowrap; }
+th, td { padding: 12px 11px; border-bottom: 1px solid #edf1ee; text-align: left; vertical-align: top; }
+th { background: #f7faf8; color: #65756c; font-size: 12px; font-weight: 700; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
 .prep-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.prep-summary div { display: grid; gap: 5px; }
-.prep-summary strong { font-size: 23px; }
+.prep-summary div { display: grid; gap: 7px; padding: 15px; border: 1px solid #e5eee8; border-radius: 10px; background: #f8fbf9; }
+.prep-summary strong { color: #176b55; font-size: 26px; font-weight: 750; }
 .section-title-row, .detail-heading { display: flex; justify-content: space-between; align-items: end; gap: 14px; flex-wrap: wrap; }
 .month-query { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
-.month-query label { font-size: 13px; color: #617068; }
-.month-query input { min-height: 40px; padding: 8px; border: 1px solid #cbd8d0; border-radius: 8px; }
-.month-query button, .text-button { min-height: 38px; padding: 8px 12px; border: 0; border-radius: 8px; background: #e8f1ec; color: #176b55; font-weight: 600; cursor: pointer; }
-.text-button:disabled, .month-query button:disabled { opacity: .5; }
+.month-query label { color: #617068; font-size: 13px; }
+.month-query input { min-height: 40px; padding: 8px 10px; border: 1px solid #d5dfd8; border-radius: 8px; }
+.month-query button, .text-button { min-height: 38px; padding: 8px 13px; border: 1px solid #d7e7dd; border-radius: 8px; background: #edf5f0; color: #176b55; font-weight: 650; cursor: pointer; }
+.text-button:disabled, .month-query button:disabled { opacity: .5; cursor: not-allowed; }
 .detail-table { min-width: 390px; }
-.view-error { padding: 10px 12px; background: #fff0ee; color: #8d2d26; border-radius: 8px; }
+.view-error { padding: 12px 14px; border: 1px solid #f0d7d4; border-radius: 9px; background: #fff4f2; color: #8d2d26; }
 .small { font-size: 13px; }
 @media (max-width: 600px) {
-  .view-section { padding: 15px 0; }
-  .prep-summary { gap: 8px; }
-  .prep-summary strong { font-size: 20px; }
+  .view-section { padding: 17px 14px; }
+  .prep-summary { grid-template-columns: 1fr; gap: 8px; }
+  .prep-summary div { grid-template-columns: 1fr auto; align-items: center; padding: 12px; }
+  .prep-summary strong { font-size: 21px; }
   .month-query { width: 100%; }
-  .month-query input { flex: 1; min-width: 130px; }
+  .month-query input { flex: 1; min-width: 120px; }
+  th, td { padding: 10px 8px; }
 }
 </style>
