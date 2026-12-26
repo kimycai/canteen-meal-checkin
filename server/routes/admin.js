@@ -23,7 +23,7 @@ function sessionRequest(req) {
   });
 }
 
-async function requireAdmin(req, res, env) {
+export async function requireAdmin(req, res, env) {
   const session = await readSession(sessionRequest(req), env);
   if (!session || session.role !== "admin") {
     fail(res, "请先以管理员身份登录", 401);
