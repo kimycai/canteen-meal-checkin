@@ -20,11 +20,6 @@ async function fixture() {
   const schema = readFileSync(new URL("../schema.sql", import.meta.url), "utf8");
   // Initialize the in-memory database using the same schema as production.
   const { DatabaseSync } = await import("node:sqlite");
-  // createDatabase intentionally exposes only the D1-compatible interface;
-  // initialize schema through a temporary native connection is not possible
-  // for :memory:, so use the test database adapter below instead.
-  DB.close();
-
   const native = new DatabaseSync(":memory:");
   native.exec(schema);
   const salt = Buffer.from("employee-test-salt").toString("base64url");
