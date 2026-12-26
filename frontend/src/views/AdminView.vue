@@ -372,9 +372,13 @@ onMounted(async () => {
 
     <template v-else>
       <div class="admin-toolbar">
-        <strong>食堂运营总览</strong>
-        <button class="secondary" type="button" @click="logout" :disabled="busy">退出</button>
+        <div><strong>食堂运营总览</strong><span class="admin-date">{{ overview?.today || "" }}</span></div>
+        <button class="secondary" type="button" @click="logout" :disabled="busy">退出登录</button>
       </div>
+      <nav class="admin-module-nav" aria-label="后台功能模块">
+        <a href="#monthly">月度统计</a><a href="#today">今日签到</a><a href="#prep">明日备餐</a>
+        <a href="#employees">员工管理</a><a href="#records">补录管理</a><a href="#logs">操作日志</a><a href="#maintenance">数据维护</a>
+      </nav>
 
       <section class="admin-panel">
         <h3>月度就餐统计</h3>
@@ -562,47 +566,58 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.admin-page { max-width: 960px; margin: 0 auto; }
-.admin-heading { margin-bottom: 16px; }
-.admin-heading h2 { margin: 0 0 5px; font-size: 24px; }
+
+.admin-page { max-width: 1120px; margin: 0 auto; }
+.admin-heading { margin-bottom: 20px; }
+.admin-heading h2 { margin: 0 0 5px; color: #183d30; font-size: 25px; }
 .admin-heading p { margin: 0; }
-.admin-toolbar, .detail-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0; }
-.admin-panel { margin: 14px 0; padding: 18px; background: #fff; border: 1px solid #e1e9e4; border-radius: 14px; }
-.admin-panel h3 { margin: 0 0 12px; font-size: 18px; }
-.admin-panel h4 { margin: 0; font-size: 16px; }
-.admin-panel p { line-height: 1.6; }
-.admin-panel form { display: grid; gap: 8px; }
-.admin-panel label { display: block; margin: 9px 0 5px; color: #42534a; font-size: 14px; }
-.admin-panel input, .admin-panel select { width: 100%; min-width: 0; min-height: 42px; padding: 9px 11px; border: 1px solid #cbd8d0; border-radius: 8px; background: #fff; }
-.admin-panel button { min-height: 40px; padding: 9px 13px; border: 0; border-radius: 8px; background: #176b55; color: #fff; font-weight: 600; cursor: pointer; }
+.admin-toolbar, .detail-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 13px; }
+.admin-toolbar > div { display: flex; align-items: center; gap: 12px; }
+.admin-toolbar strong { color: #234537; font-size: 16px; }
+.admin-date { color: #77867e; font-size: 13px; }
+.admin-module-nav { position: sticky; top: 8px; z-index: 5; display: flex; gap: 5px; flex-wrap: wrap; margin: 0 0 18px; padding: 7px; border: 1px solid #e3eae5; border-radius: 11px; background: #ffffffed; box-shadow: 0 5px 16px #173d2b0a; backdrop-filter: blur(8px); }
+.admin-module-nav a { padding: 8px 12px; border-radius: 7px; color: #52645a; font-size: 13px; font-weight: 650; text-decoration: none; white-space: nowrap; }
+.admin-module-nav a:hover { background: #edf5f0; color: #176b55; }
+.admin-panel { scroll-margin-top: 76px; margin: 14px 0; padding: 22px 23px; border: 1px solid #e3eae5; border-radius: 14px; background: #fff; box-shadow: 0 6px 20px #173d2b06; }
+.admin-panel h3 { margin: 0 0 12px; padding-bottom: 11px; border-bottom: 1px solid #edf1ee; color: #263b31; font-size: 17px; }
+.admin-panel h4 { margin: 0; color: #354b40; font-size: 15px; }
+.admin-panel p { line-height: 1.65; }
+.admin-panel form { display: grid; gap: 8px; max-width: 520px; }
+.admin-panel label { display: block; margin: 8px 0 5px; color: #52645a; font-size: 13px; font-weight: 650; }
+.admin-panel input, .admin-panel select { width: 100%; min-width: 0; min-height: 43px; padding: 9px 12px; border: 1px solid #d5dfd8; border-radius: 8px; background: #fff; color: #263a30; }
+.admin-panel button { min-height: 40px; padding: 9px 14px; border: 1px solid #176b55; border-radius: 8px; background: #176b55; color: #fff; font-weight: 650; cursor: pointer; }
+.admin-panel button:hover:not(:disabled) { background: #125640; }
 .admin-panel button:disabled { opacity: .5; cursor: not-allowed; }
-.admin-panel button.secondary { background: #e8f1ec; color: #176b55; }
-.admin-panel button.danger { background: #a33c36; color: #fff; }
+.admin-panel button.secondary { border-color: #d7e7dd; background: #edf5f0; color: #176b55; }
+.admin-panel button.danger { border-color: #a33c36; background: #a33c36; color: #fff; }
 .admin-panel button.compact, .admin-panel button.text-button { min-height: 34px; padding: 7px 10px; font-size: 13px; }
-.admin-panel button.text-button { background: #e8f1ec; color: #176b55; }
-.query-row { display: flex; align-items: end; gap: 9px; flex-wrap: wrap; margin: 12px 0; }
+.admin-panel button.text-button { border-color: #d7e7dd; background: #edf5f0; color: #176b55; }
+.query-row { display: flex; align-items: end; gap: 9px; flex-wrap: wrap; margin: 14px 0; }
 .query-row label { margin: 0; }
 .query-row input { width: auto; min-width: 160px; }
 .table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
-td, th { padding: 9px 8px; border-bottom: 1px solid #e4ebe6; text-align: left; vertical-align: top; }
-th { color: #617068; font-weight: 600; white-space: nowrap; }
+td, th { padding: 11px 10px; border-bottom: 1px solid #edf1ee; text-align: left; vertical-align: top; }
+th { background: #f7faf8; color: #65756c; font-size: 12px; font-weight: 700; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
 .detail-table { min-width: 390px; }
 .employee-list { margin-top: 8px; }
-.employee-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid #e7ece8; }
-.employee-info { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
-.employee-info strong { font-size: 15px; }
+.employee-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid #edf1ee; }
+.employee-info { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.employee-info strong { color: #30483b; font-size: 14px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
-.action-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.action-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .operation-logs { display: grid; gap: 0; }
-.log-row { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid #e7ece8; }
-.log-row strong { overflow-wrap: anywhere; }
-.muted { color: #66736d; font-size: 14px; }
+.log-row { display: grid; gap: 4px; padding: 12px 0; border-bottom: 1px solid #edf1ee; }
+.log-row strong { color: #354b40; overflow-wrap: anywhere; }
+.muted { color: #718078; font-size: 13px; }
 .small { font-size: 12px; }
-.feedback { margin-top: 14px; padding: 12px 14px; border-radius: 9px; background: #edf5ef; white-space: pre-wrap; line-height: 1.6; }
-.feedback.error { background: #fff0ee; color: #8d2d26; }
-@media (max-width: 600px) {
-  .admin-panel { padding: 15px 13px; }
+.feedback { margin-top: 14px; padding: 13px 15px; border: 1px solid #d7e9dd; border-radius: 10px; background: #f0f7f2; color: #285d43; white-space: pre-wrap; line-height: 1.6; }
+.feedback.error { border-color: #f0d7d4; background: #fff4f2; color: #8d2d26; }
+@media (max-width: 700px) {
+  .admin-panel { padding: 18px 15px; }
+  .admin-module-nav { position: static; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .admin-module-nav a { background: #f7faf8; text-align: center; }
   .query-row { align-items: stretch; }
   .query-row label { width: 100%; }
   .query-row input { flex: 1; width: auto; }
@@ -612,9 +627,10 @@ th { color: #617068; font-weight: 600; white-space: nowrap; }
   .action-row { display: grid; grid-template-columns: 1fr; }
   .action-row button { width: 100%; margin: 0; }
 }
-@media (max-width: 380px) {
-  .admin-panel { padding: 13px 10px; }
+@media (max-width: 390px) {
+  .admin-panel { padding: 15px 11px; }
   .employee-row button { padding: 7px 5px; font-size: 11px; }
   .detail-toolbar { align-items: flex-start; }
+  .admin-toolbar > div { align-items: flex-start; flex-direction: column; gap: 3px; }
 }
 </style>
