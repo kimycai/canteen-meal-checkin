@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { api } from "../api/client.js";
 import { businessDate, businessDateOffset } from "../utils/date.js";
 
@@ -15,6 +15,36 @@ const makeupDate = ref(businessDateOffset(-1));
 const makeupMeal = ref("breakfast");
 const makeupMinDate = businessDateOffset(-7);
 const makeupMaxDate = businessDateOffset(-1);
+const absenceStartDate = ref(businessDateOffset(1));
+const absenceEndDate = ref(businessDateOffset(1));
+const selectedAbsenceDates = ref([]);
+const weekdayNames = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+
+function buildAbsenceOptions() {
+  if (!absenceStartDate.value || !absenceEndDate.value || absenceEndDate.value < absenceStartDate.value) {
+    return [];
+  }
+  const start = new Date(absenceStartDate.value + "T12:00:00Z");
+  const end = new Date(absenceEndDate.value + "T12:00:00Z");
+  const count = Math.floor((end.getTime() - start.getTime()) / 86400000) + 1;
+  if (!Number.isFinite(count) || count < 1 || count > 366) return [];
+
+  return Array.from({ length: count }, (_, index) => {
+    const date = new Date(start.getTime() + index * 86400000);
+    const value = date.toISOString().slice(0, 10);
+    const weekday = date.getUTCDay();
+    return { date: value, weekday: weekdayNames[weekday], isWeekend: weekday === 0 || weekday === 6 };
+  });
+}
+
+const absenceDateOptions = computed(buildAbsenceOptions);
+
+watch([absenceStartDate, absenceEndDate], () => {
+  selectedAbsenceDates.value = buildAbsenceOptions()
+    .filter(option => !option.isWeekend)
+    .map(option => option.date);
+}, { immediate: true });
+
 
 const meals = [
   { id: "breakfast", label: "🌅 早餐" },
@@ -96,11 +126,24 @@ async function submitMakeup() {
 
 async function reportLunchAbsence() {
   if (busy.value) return;
+  if (!selectedAbsenceDates.value.length) {
+    notify("请至少选择一个午餐报备日期", true);
+    return;
+  }
   busy.value = true;
   try {
-    await api("/api/absence", { method: "POST", body: { meal: "lunch" } });
+    const result = await api("/api/absence/bulk", {
+      method: "POST",
+      body: { dates: selectedAbsenceDates.value }
+    });
     await refreshAttendance();
-    notify("已提交明日午餐不就餐报备。");
+
+    const lines = ["成功报备 " + result.created.length + " 天午餐不就餐。"];
+    if (result.skipped?.length) {
+      lines.push("以下日期未重复报备：");
+      lines.push(...result.skipped.map(item => item.date + "：" + item.reason));
+    }
+    notify(lines.join("\n"), result.created.length === 0);
   } catch (error) {
     notify(error.message, true);
   } finally {
@@ -195,16 +238,33 @@ onMounted(async () => {
         <button type="submit" :disabled="busy">确认补签</button>
       </form>
 
-      <h3>明日午餐不就餐报备</h3>
-      <p class="muted">{{ tomorrowText }}</p>
+      <h3>多日午餐不就餐报备</h3>
+      <p class="muted">选择连续日期，工作日默认勾选；周六、周日默认不勾选，但可按调休上班情况手动选择。仅支持报备明天及以后的午餐。</p>
+      <div class="absence-range">
+        <div>
+          <label for="absence-start">开始日期</label>
+          <input id="absence-start" v-model="absenceStartDate" type="date" :min="businessDateOffset(1)" required />
+        </div>
+        <div>
+          <label for="absence-end">结束日期</label>
+          <input id="absence-end" v-model="absenceEndDate" type="date" :min="absenceStartDate || businessDateOffset(1)" required />
+        </div>
+      </div>
+      <p v-if="absenceEndDate < absenceStartDate" class="muted small">结束日期不能早于开始日期。</p>
+      <p v-else-if="!absenceDateOptions.length" class="muted small">日期范围无效或超过366天，请重新选择。</p>
+      <div v-else class="absence-date-list">
+        <label v-for="day in absenceDateOptions" :key="day.date" class="absence-date-option">
+          <input v-model="selectedAbsenceDates" type="checkbox" :value="day.date" />
+          <span>{{ day.date }}（{{ day.weekday }}）<small v-if="day.isWeekend">周末，可手动选择</small></span>
+        </label>
+      </div>
+      <p class="muted small">已选择 {{ selectedAbsenceDates.length }} 天。已签到或已有有效报备的日期会自动跳过。</p>
       <button
         class="secondary absence-action"
         type="button"
-        :disabled="busy || absenceMeals.includes('lunch')"
+        :disabled="busy || selectedAbsenceDates.length === 0"
         @click="reportLunchAbsence"
-      >
-        {{ absenceMeals.includes("lunch") ? "已报备不吃午餐" : "不吃午餐" }}
-      </button>
+      >确认提交午餐报备</button>
     </section>
 
     <p v-if="message" class="feedback" :class="{ error: isError }" role="status">{{ message }}</p>
@@ -246,6 +306,13 @@ onMounted(async () => {
 .meal-actions button { min-width: 0; min-height: 58px; font-size: 16px; }
 .meal-actions button:disabled { border-color: #dce8e0; background: #edf4ef; color: #668174; opacity: 1; }
 .absence-action { width: 100%; }
+.absence-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 560px; }
+.absence-date-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 620px; margin: 12px 0 16px; }
+.absence-date-option { display: flex; align-items: center; gap: 9px; min-width: 0; margin: 0; padding: 10px 11px; border: 1px solid #e3eae5; border-radius: 9px; background: #fbfcfb; color: #34483d; font-size: 13px; font-weight: 500; cursor: pointer; }
+.absence-date-option input { width: 17px; min-height: 17px; flex: 0 0 17px; margin: 0; accent-color: #176b55; }
+.absence-date-option span { min-width: 0; overflow-wrap: anywhere; }
+.absence-date-option small { display: block; margin-top: 2px; color: #8a7560; font-size: 11px; font-weight: 500; }
+
 .feedback { margin-top: 16px; padding: 13px 15px; border: 1px solid #d7e9dd; border-radius: 10px; background: #f0f7f2; color: #285d43; white-space: pre-wrap; line-height: 1.6; }
 .feedback.error { border-color: #f0d7d4; background: #fff4f2; color: #8d2d26; }
 @media (max-width: 560px) {
@@ -253,6 +320,7 @@ onMounted(async () => {
   .meal-actions { grid-template-columns: 1fr; gap: 9px; }
   .meal-actions button { min-height: 50px; }
   .employee-toolbar { align-items: flex-start; }
+  .absence-range, .absence-date-list { grid-template-columns: 1fr; }
   .employee-toolbar button { flex: 0 0 auto; }
 }
 </style>
