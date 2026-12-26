@@ -50,7 +50,7 @@ const detailDays = computed(() => {
       if (date > today) return "";
       const key = employeeId + "|" + date + "|" + meal.id;
       const record = attendance.get(key);
-      if (record) return record.source === "admin" ? "管理员补录" : "员工签到";
+      if (record) return record.source === "admin" ? "管理员补录" : record.source === "employee_makeup" ? "员工补签" : "员工签到";
       return absences.has(key) ? "未就餐报备" : "-";
     });
     return { date: String(day).padStart(2, "0") + "日", cells };
@@ -512,7 +512,7 @@ onMounted(async () => {
 
       <section class="admin-panel">
         <h3>补录历史记录</h3>
-        <p class="muted">显示最近两个月管理员补录及取消报备的操作记录。</p>
+        <p class="muted">显示最近两个月管理员补录、员工补签及取消报备的操作记录。</p>
         <div class="operation-logs">
           <div v-for="(log, index) in logs" :key="log.created_at + index" class="log-row">
             <strong>{{ log.action_type }} · {{ log.employee_name }}</strong>
