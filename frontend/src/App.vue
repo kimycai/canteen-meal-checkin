@@ -1,11 +1,14 @@
 <template>
   <main class="app-shell">
     <header class="app-header">
-      <div>
-        <p class="eyebrow">CANTEEN MANAGEMENT</p>
-        <h1>企业食堂三餐签到系统</h1>
-        <p class="muted">前后端分离版 · Vue 3</p>
-      </div>
+      <RouterLink class="brand" to="/" aria-label="返回员工签到首页">
+        <span class="brand-mark" aria-hidden="true">食</span>
+        <span class="brand-copy">
+          <span class="eyebrow">CANTEEN MANAGEMENT</span>
+          <strong>企业食堂三餐签到系统</strong>
+          <span class="brand-subtitle">企业内部就餐管理平台</span>
+        </span>
+      </RouterLink>
       <nav class="main-nav" aria-label="系统页面">
         <RouterLink to="/">员工签到</RouterLink>
         <RouterLink to="/view">公开查看</RouterLink>
@@ -13,6 +16,6 @@
       </nav>
     </header>
     <RouterView />
-    <footer class="app-footer">系统功能正在分模块迁移，原有业务数据保持不变。</footer>
+    <footer class="app-footer">企业食堂三餐签到系统 · 内部管理平台</footer>
   </main>
 </template>
