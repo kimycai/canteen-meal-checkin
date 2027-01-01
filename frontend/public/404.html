@@ -7,13 +7,11 @@
   <script>
     (function () {
       var base = "/canteen-meal-checkin/";
-      var path = location.pathname.replace(base, "");
-      var query = location.search || "";
-      var hash = location.hash || "";
-      sessionStorage.setItem("gh-pages-redirect", path + query + hash);
-      location.replace(base);
+      var path = location.pathname.indexOf(base) === 0 ? location.pathname.slice(base.length) : "";
+      var target = path + location.search + location.hash;
+      location.replace(base + "?p=" + encodeURIComponent(target));
     })();
   </script>
 </head>
-<body>正在返回静态预览首页…</body>
+<body>正在打开静态预览页面…</body>
 </html>
