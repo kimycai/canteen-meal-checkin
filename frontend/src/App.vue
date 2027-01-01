@@ -1,6 +1,13 @@
+<script setup>
+import { computed } from "vue";
+import { useRoute } from "vue-router";
+const route = useRoute();
+const isEmployee = computed(() => route.path === "/");
+</script>
+
 <template>
-  <main class="app-shell">
-    <header class="app-header">
+  <main class="app-shell" :class="{ 'employee-shell': isEmployee }">
+    <header v-if="!isEmployee" class="app-header">
       <RouterLink class="brand" to="/" aria-label="返回员工签到首页">
         <span class="brand-mark" aria-hidden="true">食</span>
         <span class="brand-copy">
@@ -16,6 +23,6 @@
       </nav>
     </header>
     <RouterView />
-    <footer class="app-footer">企业食堂三餐签到系统 · 内部管理平台</footer>
+    <footer v-if="!isEmployee" class="app-footer">企业食堂三餐签到系统 · 内部管理平台</footer>
   </main>
 </template>
