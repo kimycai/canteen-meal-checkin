@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>食堂签到系统静态预览</title>
+  <script>
+    (function () {
+      var base = "/canteen-meal-checkin/";
+      var path = location.pathname.replace(base, "");
+      var query = location.search || "";
+      var hash = location.hash || "";
+      sessionStorage.setItem("gh-pages-redirect", path + query + hash);
+      location.replace(base);
+    })();
+  </script>
+</head>
+<body>正在返回静态预览首页…</body>
+</html>
