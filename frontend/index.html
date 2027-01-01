@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#176b55" />
+    <script>
+      (function () {
+        var params = new URLSearchParams(location.search);
+        var target = params.get("p");
+        if (target) {
+          history.replaceState(null, "", "/canteen-meal-checkin/" + target.replace(/^\\/+/, ""));
+        }
+      })();
+    </script>
     <title>企业食堂三餐签到系统</title>
   </head>
   <body>
