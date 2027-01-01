@@ -86,6 +86,20 @@ export function createEmployeeRouter({ env }) {
     }
   });
 
+
+  router.get("/api/employee/records", async (req, res, next) => {
+    try {
+      const session = await readSession(sessionRequest(req), env);
+      if (!session || session.role !== "employee") return fail(res, "请先登录", 401);
+      const result = await env.DB.prepare(
+        "SELECT meal_date,meal_type,'attendance' AS record_kind,source,'completed' AS status,checked_at AS created_at FROM meal_attendance WHERE employee_id=? AND meal_date>=date('now','-2 months') UNION ALL SELECT meal_date,meal_type,'absence' AS record_kind,source,status,submitted_at AS created_at FROM meal_absences WHERE employee_id=? AND meal_date>=date('now','-2 months') ORDER BY meal_date DESC,created_at DESC"
+      ).bind(session.id, session.id).all();
+      return res.json({ ok: true, records: result.results || [] });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.post("/api/checkin", parseJson, async (req, res, next) => {
     try {
       const session = await readSession(sessionRequest(req), env);
